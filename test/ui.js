@@ -128,6 +128,23 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   await p.click('#nav >> text=Prullenbak'); await p.waitForSelector('.card'); await p.click('.card >> nth=0'); await p.click('.card >> nth=1'); await p.click('#selbar >> text=Terugzetten'); await p.waitForTimeout(400);
   ok(+(await p.textContent('#nav .nav-item:has-text("Prullenbak") .count')) === t0, 'en uit de prullenbak haal je ze gewoon terug');
   await p.click('#nav >> text=Alles'); await p.click('#mode >> text=Ontdek'); await p.waitForSelector('.wtile'); await p.waitForTimeout(300);
+  // Een nieuw beeld schuift naar het midden en komt er als een rimpeling in te liggen
+  const nieuw = Buffer.from((await p.evaluate(() => { // een echt nieuw beeld: geel met een rode streep
+    const c = document.createElement('canvas'); c.width = 900; c.height = 700; const x = c.getContext('2d');
+    x.fillStyle = '#f2d03b'; x.fillRect(0, 0, 900, 700); x.fillStyle = '#c8321e'; x.fillRect(0, 420, 900, 120); x.fillStyle = '#1d1d1d'; x.beginPath(); x.arc(250, 220, 120, 0, 7); x.fill();
+    return c.toDataURL('image/png'); })).split(',')[1], 'base64');
+  await p.mouse.move(100, 500);
+  await p.setInputFiles('#file', { name: 'nieuw-geel.png', mimeType: 'image/png', buffer: nieuw });
+  await p.waitForSelector('.wall .ripple', { timeout: 5000 }); await shot('9-nieuw-beeld');
+  const midden = await p.evaluate(() => {
+    const w = document.querySelector('#wall').getBoundingClientRect(), id = document.querySelector('.wall .ripple').closest('.wtile').dataset.id;
+    const it = [...document.querySelectorAll('.wtile[data-id="' + id + '"]')].map(t => t.getBoundingClientRect()).map(r => Math.hypot(r.left + r.width / 2 - (w.left + w.width / 2), r.top + r.height / 2 - (w.top + w.height / 2)));
+    return { id, afstand: Math.round(Math.min(...it)) };
+  });
+  const nieuwId = await p.evaluate(() => [...document.querySelectorAll('.wtile')].map(t => t.getAttribute('aria-label')).includes('nieuw geel'));
+  ok(nieuwId && midden.afstand < 40, 'een nieuw beeld schuift naar het midden van de wand (' + midden.afstand + ' px van het midden) en krijgt een rimpeling');
+  await p.waitForTimeout(1500);
+  ok(await p.$$eval('.wall .ripple', e => e.length) === 0, 'de rimpeling verdwijnt weer');
   ok(await p.$$eval('#nav .auto-dot', e => e.length) === 0, 'tags zijn ingeklapt');
   await p.click('.foldbtn'); await p.waitForTimeout(150); ok(await p.$$eval('#nav .auto-dot', e => e.length) > 0, 'klik op Tags klapt ze uit');
   await p.keyboard.press('Control+k'); await p.keyboard.type('kleur: blauw'); await p.keyboard.press('Enter'); await p.waitForTimeout(500);

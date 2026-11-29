@@ -422,7 +422,19 @@ function afterAdd(items) {
   if (!items.length) return;
   toast(items.length === 1 ? 'Toegevoegd' : items.length + ' items toegevoegd');
   renderAll();
+  welcome(items);
   aiIndex();
+}
+/** Een nieuw beeld schuift naar het midden van het scherm en komt er als een rimpeling in te liggen. */
+function welcome(items) {
+  if (state.view.kind === 'space') return;
+  const ids = new Set(items.map(it => it.id)), last = items[items.length - 1];
+  const done = () => { for (const id of ids) ripple(id, { arrive: true }); };
+  if (wall.on) { if (!wallCenter(last.id, done)) done(); return; }
+  const card = document.querySelector('#grid .card[data-id="' + last.id + '"]');
+  if (!card) return;
+  card.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
+  setTimeout(done, calm.matches ? 0 : 420);
 }
 async function screenshot() {
   let stream;
@@ -1789,12 +1801,12 @@ function slideIn(before) {
 /** Een rimpeling over het beeld, alsof er een druppel op valt, op de plek van de muis. */
 let pointerAt = { x: -1, y: -1 };
 addEventListener('pointermove', e => { pointerAt = { x: e.clientX, y: e.clientY }; }, { passive: true });
-function ripple(id) {
+function ripple(id, o = {}) {
   if (calm.matches) return;
-  const big = [...document.querySelectorAll('#ql .redo-stage > img, .detail-stage > img')].find(el => el.getClientRects().length && el.getBoundingClientRect().width > 0) || null;
+  const big = o.arrive ? null : [...document.querySelectorAll('#ql .redo-stage > img, .detail-stage > img')].find(el => el.getClientRects().length && el.getBoundingClientRect().width > 0) || null;
   const hosts = big ? [big] : [...document.querySelectorAll('.wtile[data-id="' + id + '"], #grid .card[data-id="' + id + '"]')].filter(el => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; }).slice(0, 6);
   for (const host of hosts) {
-    const r = host.getBoundingClientRect(), inside = pointerAt.x >= r.left && pointerAt.x <= r.right && pointerAt.y >= r.top && pointerAt.y <= r.bottom;
+    const r = host.getBoundingClientRect(), inside = !o.arrive && pointerAt.x >= r.left && pointerAt.x <= r.right && pointerAt.y >= r.top && pointerAt.y <= r.bottom;
     const cx = inside ? pointerAt.x - r.left : r.width / 2, cy = inside ? pointerAt.y - r.top : r.height / 2;
     const R = Math.hypot(Math.max(cx, r.width - cx), Math.max(cy, r.height - cy)) * 1.05;
     const box = h('div', { class: 'ripple', 'aria-hidden': 'true' });
@@ -1806,7 +1818,8 @@ function ripple(id) {
     (big ? document.body : host).append(box);
     setTimeout(() => box.remove(), 1350);
     const img = big || host.querySelector('img');
-    if (img) img.animate([{ scale: 1 }, { scale: 0.965, offset: 0.18 }, { scale: 1.025, offset: 0.5 }, { scale: 1 }], { duration: 620, easing: 'ease-out' });
+    if (img && o.arrive) img.animate([{ scale: 0.82, opacity: 0, filter: 'blur(6px)' }, { scale: 1.03, opacity: 1, filter: 'blur(0)', offset: 0.45 }, { scale: 0.985, offset: 0.72 }, { scale: 1, opacity: 1, filter: 'blur(0)' }], { duration: 900, easing: 'cubic-bezier(.2,.7,.2,1)' });
+    else if (img) img.animate([{ scale: 1 }, { scale: 0.965, offset: 0.18 }, { scale: 1.025, offset: 0.5 }, { scale: 1 }], { duration: 620, easing: 'ease-out' });
   }
 }
 /** Een hartje dat even omhoog dwarrelt, als bevestiging van Love. */
@@ -2179,7 +2192,8 @@ function wallFrame() {
   if (!wall.on) return;
   const el = $('#wall'), vw = el.clientWidth, vh = el.clientHeight, step = wall.W + wall.gap, n = wall.cols.length;
   // beweging: uitrollen na slepen, en zacht drijven als je niets doet
-  if (!wall.drag) { wall.ox += wall.vx; wall.oy += wall.vy; wall.vx *= 0.93; wall.vy *= 0.93; }
+  if (wall.glide) wallGlide(vw, vh, step, n);
+  else if (!wall.drag) { wall.ox += wall.vx; wall.oy += wall.vy; wall.vx *= 0.93; wall.vy *= 0.93; }
   const idle = performance.now() - wall.quiet > 900 && !wall.drag && !wall.over && !calm.matches && detailId == null && !ql.id && !km.open;
   wall.speed += ((idle ? 0.32 : 0) - wall.speed) * 0.04;
   wall.drift += wall.speed;
@@ -2202,6 +2216,37 @@ function wallFrame() {
   for (const [key, node] of wall.live) if (!used.has(key)) { node.remove(); wall.live.delete(key); }
   wall.raf = requestAnimationFrame(wallFrame);
 }
+/** Schuift de wand zo dat beeld `id` in het midden staat (de dichtstbijzijnde herhaling). Roept `then` aan als hij er is. */
+function wallCenter(id, then) {
+  const n = wall.cols.length, ci = wall.cols.findIndex(c => c.tiles.some(t => t.it.id === id));
+  if (ci < 0) return false;
+  const el = $('#wall'), vw = el.clientWidth, step = wall.W + wall.gap;
+  // De kolom met dit beeld die het dichtst bij het midden ligt (tegels staan 24px van de linkerrand).
+  const want = (wall.ox + vw / 2 - 24 - wall.W / 2) / step;
+  let k = Math.round(want); for (let d = 0; d < n; d++) { if (mod(k + d, n) === ci) { k += d; break; } if (mod(k - d, n) === ci) { k -= d; break; } }
+  wall.vx = wall.vy = 0; wall.speed = 0;
+  wall.glide = { k, t: wall.cols[ci].tiles.find(t => t.it.id === id), then, start: performance.now() };
+  if (calm.matches) { wallGlide(vw, el.clientHeight, step, n, true); }
+  if (!wall.raf) wall.raf = requestAnimationFrame(wallFrame);
+  return true;
+}
+function wallGlide(vw, vh, step, n, jump) {
+  const g = wall.glide, col = wall.cols[mod(g.k, n)];
+  if (!col || !col.tiles.includes(g.t)) { wall.glide = null; return; }
+  wall.quiet = performance.now(); // niet drijven zolang hij schuift
+  const dx = g.k * step + 24 + wall.W / 2 - vw / 2 - wall.ox;
+  let dy = g.t.y + g.t.h / 2 - vh / 2 - wallOff(g.k, col); dy -= Math.round(dy / col.h) * col.h;
+  const f = jump ? 1 : 0.14;
+  wall.ox += dx * f; wall.oy += dy * f;
+  if (jump || (Math.abs(dx) < 1.5 && Math.abs(dy) < 1.5) || performance.now() - g.start > 2500) {
+    wall.glide = null;
+    // even laten liggen voordat de wand weer gaat drijven
+    wall.quiet = performance.now() + 1600;
+    if (g.then) requestAnimationFrame(() => requestAnimationFrame(g.then));
+  }
+}
+/** Grijp je zelf de wand terwijl hij schuift, dan stopt hij meteen; de rimpeling komt dan waar het beeld nu staat. */
+function wallGlideStop() { const g = wall.glide; wall.glide = null; if (g && g.then) g.then(); }
 function wallShow(list) {
   const same = wall.on && wall.items.length === list.length && wall.items.every((it, i) => it === list[i]) && wall.base === Math.round(state.size * 1.2);
   wall.items = list; wall.on = true;
@@ -2213,13 +2258,13 @@ function initWall() {
   const el = $('#wall');
   const touch = () => { wall.quiet = performance.now(); };
   el.addEventListener('wheel', e => {
-    e.preventDefault(); touch();
+    e.preventDefault(); touch(); wallGlideStop();
     if (e.ctrlKey || e.metaKey) { setSize(state.size * Math.exp(-clamp(e.deltaY, -30, 30) * 0.012)); return; }
     wall.ox += e.deltaX; wall.oy += e.deltaY;
   }, { passive: false });
   el.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
-    touch(); wall.vx = wall.vy = 0;
+    touch(); wall.vx = wall.vy = 0; wallGlideStop();
     const tile = e.target.closest('.wtile');
     wall.drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, id: tile ? tile.dataset.id : null, heart: e.target.classList.contains('heart'), alt: e.altKey, lx: 0, ly: 0 };
     el.setPointerCapture(e.pointerId);
