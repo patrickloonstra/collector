@@ -492,7 +492,7 @@ body.dragging .nav-item[data-drop] { outline: 1px dashed var(--line-strong); out
 .wall { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .wall.panning { cursor: grabbing; }
 .wall-world { position: absolute; inset: 0; }
-.wtile { position: absolute; left: 24px; top: 0; padding: 0; border: 0; background: none; cursor: pointer; will-change: transform; border-radius: var(--radius, 0px); }
+.wtile { position: absolute; left: 0; top: 0; padding: 0; border: 0; background: none; cursor: pointer; will-change: transform; border-radius: var(--radius, 0px); }
 .wtile img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius, 0px); pointer-events: none; background: var(--side); transition: scale .28s cubic-bezier(.2,.7,.2,1), box-shadow .28s; }
 .wtile:hover { z-index: 2; }
 .wtile:hover img { scale: 1.035; box-shadow: 0 14px 40px rgba(0,0,0,.18); }

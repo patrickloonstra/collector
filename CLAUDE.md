@@ -23,7 +23,7 @@ Mac-app (Electron) voor beeldreferenties. De gebruiker is ontwerper, geen ontwik
 
 ## Vorm
 
-- De app opent in **Ontdek** (een eindeloze, drijvende wand, `wall*` in `ui/app.js`), niet in een lijst. Raster is de tweede keuze.
+- De app opent in **Ontdek** (een eindeloze, drijvende wand, `wall*` in `ui/app.js`), niet in een lijst. Raster is de tweede keuze. De wand heeft geen kolommen: beelden liggen vrij verspreid op een vlak dat zich herhaalt, elk in een eigen maat (`wallDims`). `wallRelax` duwt overlappende beelden uit elkaar; na invoegen of weghalen alleen in de buurt (`wall.near`).
 - Sneltoetsen op het beeld onder de muis (of het geopende beeld): L love, C collect (naar de verzamelbak linksonder, `bak*`), X weggooien naar de prullenbak (het beeld krimpt weg en de rest schuift op, `shrinkAway`, `wallRemove`), spatie voorbeeld. Verder F volledig scherm, H herontdekken, ⌘K snelmenu.
 - Geen kleurbolletjes in de zijbalk; zoeken op kleur zit in het snelmenu.
 - Beweging hoort erbij, maar respecteer `prefers-reduced-motion` (`calm`).
@@ -38,7 +38,7 @@ Mac-app (Electron) voor beeldreferenties. De gebruiker is ontwerper, geen ontwik
 - Dubbele beelden (`dupGroups`, `dupIndex`, `cleanDups`): elk beeld krijgt een vingerafdruk van het bestand (`hash`, SHA-256 van het bestand bij toevoegen) en van wat er te zien is (`ph`). Hetzelfde bestand opnieuw toevoegen wordt overgeslagen; wat al dubbel is staat in de zijbalk onder "Dubbele beelden" met een driehoekje. Opruimen gaat altijd naar de prullenbak.
 - Eén bibliotheek: er is geen kiezer meer. Onderin de zijbalk staan "Instellingen" (voluit) en de plus. De code voor meer bibliotheken bestaat nog; wisselen kan alleen via het snelmenu als er meer dan één is.
 - Love geeft een rimpeling over het beeld (`ripple`) en een hartje; de golf loopt door naar de beelden eromheen en dooft uit met de afstand (`dropWave`).
-- Een nieuw beeld (`afterAdd` > `welcome`) schuift naar het midden van de wand (`wallCenter`, `wallGlide`) of van het raster en komt er als een rimpeling in te liggen (`ripple(id, { arrive: true })`). Slepen of scrollen onderbreekt het schuiven.
+- Een nieuw beeld landt op de wand waar je het loslaat (`afterAdd(items, at)` > `wallInsert`), anders midden in beeld; de buren schuiven opzij. Het komt er als een rimpeling in te liggen (`ripple(id, { arrive: true })`). Weggooien (`wallDrop`) laat de buren naar het gat drijven. In het raster scrolt de lijst naar het nieuwe beeld. Op de wand niet eerst naar een andere plek scrollen: dat wilde de gebruiker uitdrukkelijk niet.
 - Snelle weergave (spatie) kan inzoomen (`qlZoomInit`): wiel of knijpen op de plek van de muis, slepen, plus en min onderin, 0 terug.
 - Soort beeld (`renderSoort`, keuzelijst `#soort` naast sorteren): filtert op de soorten uit `AI_LABELS` die het lokale beeldmodel als tag zet.
 - Ruimte besparen (`optimizeAll`) zet grote JPG's en PNG's om naar WebP; het origineel verhuist naar `Prullenbak/`.

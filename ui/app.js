@@ -417,21 +417,22 @@ async function ingest(dt) {
   }
   return out;
 }
-function afterAdd(items) {
+function afterAdd(items, at) {
   dupIndex();
   if (!items.length) return;
   toast(items.length === 1 ? 'Toegevoegd' : items.length + ' items toegevoegd');
+  wall.at = at || null; // de wand legt nieuwe beelden waar je ze losliet, anders midden in beeld
   renderAll();
   welcome(items);
   aiIndex();
 }
-/** Een nieuw beeld schuift naar het midden van het scherm en komt er als een rimpeling in te liggen. */
+/** Een nieuw beeld komt er als een rimpeling in te liggen. Op de wand ligt het al waar je het losliet; in het raster scrollen we ernaartoe. */
 function welcome(items) {
   if (state.view.kind === 'space') return;
-  const ids = new Set(items.map(it => it.id)), last = items[items.length - 1];
-  const done = () => { for (const id of [...ids].slice(-6)) ripple(id, { arrive: true }); }; // bij een hele stapel alleen de laatste paar
-  if (wall.on) { if (!wallCenter(last.id, done)) done(); return; }
-  const card = document.querySelector('#grid .card[data-id="' + last.id + '"]');
+  const ids = [...new Set(items.map(it => it.id))], last = ids[ids.length - 1];
+  const done = () => { for (const id of ids.slice(-6)) ripple(id, { arrive: true }); }; // bij een hele stapel alleen de laatste paar
+  if (wall.on) { requestAnimationFrame(() => requestAnimationFrame(done)); return; }
+  const card = document.querySelector('#grid .card[data-id="' + last + '"]');
   if (!card) return;
   card.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
   setTimeout(done, calm.matches ? 0 : 420);
@@ -1811,33 +1812,34 @@ function ripple(id, o = {}) {
     const R = Math.hypot(Math.max(cx, r.width - cx), Math.max(cy, r.height - cy)) * 1.05;
     const box = h('div', { class: 'ripple', 'aria-hidden': 'true' });
     if (big) Object.assign(box.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-    for (let i = 0; i < 3; i++) {
+    const rings = o.arrive ? 5 : 4, dur = o.arrive ? 1250 : 1050;
+    for (let i = 0; i < rings; i++) {
       const ring = h('i'); Object.assign(ring.style, { left: cx + 'px', top: cy + 'px', width: 2 * R + 'px', height: 2 * R + 'px' }); box.append(ring);
-      ring.animate([{ transform: 'translate(-50%,-50%) scale(0)', opacity: 0.95 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 0 }], { duration: 950, delay: i * 150, easing: 'cubic-bezier(.15,.6,.3,1)', fill: 'both' });
+      ring.animate([{ transform: 'translate(-50%,-50%) scale(0)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 0 }], { duration: dur, delay: i * 140, easing: 'cubic-bezier(.15,.6,.3,1)', fill: 'both' });
     }
     (big ? document.body : host).append(box);
-    setTimeout(() => box.remove(), 1350);
+    setTimeout(() => box.remove(), dur + rings * 140 + 100);
     const img = big || host.querySelector('img');
-    if (img && o.arrive) img.animate([{ scale: 0.82, opacity: 0, filter: 'blur(6px)' }, { scale: 1.03, opacity: 1, filter: 'blur(0)', offset: 0.45 }, { scale: 0.985, offset: 0.72 }, { scale: 1, opacity: 1, filter: 'blur(0)' }], { duration: 900, easing: 'cubic-bezier(.2,.7,.2,1)' });
-    else if (img) img.animate([{ scale: 1 }, { scale: 0.95, offset: 0.18 }, { scale: 1.035, offset: 0.5 }, { scale: 0.992, offset: 0.78 }, { scale: 1 }], { duration: 760, easing: 'ease-out' });
-    if (!big && host === hosts[0]) dropWave(r.left + cx, r.top + cy, new Set(hosts));
+    if (img && o.arrive) img.animate([{ scale: 0.7, opacity: 0, filter: 'blur(10px)' }, { scale: 1.06, opacity: 1, filter: 'blur(0)', offset: 0.4 }, { scale: 0.97, offset: 0.65 }, { scale: 1.015, offset: 0.84 }, { scale: 1, opacity: 1, filter: 'blur(0)' }], { duration: 1100, easing: 'cubic-bezier(.2,.7,.2,1)' });
+    else if (img) img.animate([{ scale: 1 }, { scale: 0.93, offset: 0.18 }, { scale: 1.05, offset: 0.48 }, { scale: 0.985, offset: 0.76 }, { scale: 1 }], { duration: 820, easing: 'ease-out' });
+    if (!big && host === hosts[0]) dropWave(r.left + cx, r.top + cy, new Set(hosts), o.arrive ? 1.7 : 1.3);
   }
 }
 /** De golf loopt door naar de beelden eromheen: dichtbij deinen ze flink mee, verder weg later en steeds minder, zoals rond een druppel in water. */
-function dropWave(ox, oy, skip) {
+function dropWave(ox, oy, skip, power = 1) {
   const area = $('#main').getBoundingClientRect(), far = Math.hypot(Math.max(ox - area.left, area.right - ox), Math.max(oy - area.top, area.bottom - oy));
   const box = h('div', { class: 'ripple wide', 'aria-hidden': 'true' });
   Object.assign(box.style, { position: 'fixed', left: area.left + 'px', top: area.top + 'px', width: area.width + 'px', height: area.height + 'px' });
   for (let i = 0; i < 2; i++) {
     const ring = h('i'); Object.assign(ring.style, { left: (ox - area.left) + 'px', top: (oy - area.top) + 'px', width: 2 * far + 'px', height: 2 * far + 'px' }); box.append(ring);
-    ring.animate([{ transform: 'translate(-50%,-50%) scale(0)', opacity: 0.55 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 0 }], { duration: 1500, delay: 120 + i * 220, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'both' });
+    ring.animate([{ transform: 'translate(-50%,-50%) scale(0)', opacity: Math.min(0.95, 0.55 * power) }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 0 }], { duration: 1600, delay: 100 + i * 220, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'both' });
   }
-  document.body.append(box); setTimeout(() => box.remove(), 2000);
+  document.body.append(box); setTimeout(() => box.remove(), 2200);
   for (const el of document.querySelectorAll('.wtile, #grid .card')) {
     if (skip.has(el)) continue;
     const r = el.getBoundingClientRect();
     if (r.bottom < -50 || r.top > innerHeight + 50 || r.right < 0 || r.left > innerWidth) continue;
-    const dx = r.left + r.width / 2 - ox, dy = r.top + r.height / 2 - oy, d = Math.hypot(dx, dy) || 1, amp = 18 * Math.exp(-d / 460);
+    const dx = r.left + r.width / 2 - ox, dy = r.top + r.height / 2 - oy, d = Math.hypot(dx, dy) || 1, amp = 18 * power * Math.exp(-d / (460 * Math.sqrt(power)));
     if (amp < 0.5) continue;
     const ux = dx / d, uy = dy / d, target = el.classList.contains('wtile') ? el.querySelector('img, .linkcard') : el; if (!target) continue;
     const at = k => (ux * amp * k).toFixed(1) + 'px ' + (uy * amp * k).toFixed(1) + 'px';
@@ -2165,115 +2167,206 @@ function openLook(anchor) {
   setTimeout(() => document.addEventListener('pointerdown', menuAway, { once: true }), 0);
 }
 
-// ---------- Ontdek: een eindeloze wand die zacht drijft ----------
+// ---------- Ontdek: een eindeloos vlak met losse beelden dat zacht drijft ----------
+// De beelden liggen vrij verspreid op een vlak dat zich in alle richtingen herhaalt. Elk beeld heeft een doelplek (x, y, het midden)
+// en een plek waar het nu getekend wordt (px, py); die schuift steeds een stukje naar het doel. Zo deinen de buren mee als er
+// een beeld bij komt of weggaat. `wallRelax` duwt beelden uit elkaar tot ze niet meer overlappen.
 const WALL_MIN = 6;
-const wall = { seq: 0, on: false, items: [], cols: [], W: 0, gap: 0, ox: 0, oy: 0, drift: 0, vx: 0, vy: 0, raf: 0, live: new Map(), drag: null, quiet: 0, over: false, speed: 0 };
+const wall = { seq: 0, on: false, items: [], tiles: [], Wd: 0, Hd: 0, A: 0, gap: 0, base: 0, ox: 0, oy: 0, vx: 0, vy: 0, raf: 0, live: new Map(), drag: null, quiet: 0, over: false, speed: 0, settle: 0, pin: null, at: null };
 const mod = (a, n) => ((a % n) + n) % n;
+const wrapD = (d, n) => d - Math.round(d / n) * n;
+const WALL_FILL = 0.56; // hoeveel van het vlak bedekt is: de rest is lucht tussen de beelden
+function hash01(s) { let x = 2166136261; for (const c of String(s)) { x ^= c.charCodeAt(0); x = Math.imul(x, 16777619); } return ((x >>> 0) % 10007) / 10007; }
+/** Maat van een tegel: elk beeld krijgt een eigen, vaste maat rond `unit`, met de eigen verhouding. */
+function wallDims(it, unit) {
+  const f = 0.74 + 0.58 * hash01(it.id), ar = visual(it) ? clamp(it.w ? it.h / it.w : 0.75, 0.5, 1.9) : 0.72;
+  const area = (unit * f) ** 2 * 0.82, w = Math.round(Math.sqrt(area / ar));
+  return { w, h: Math.round(w * ar) };
+}
+const wallGapFor = unit => Math.round((unit * 0.09 + 8) * state.gap * 1.6);
+const wallArea = (tiles, gap) => tiles.reduce((s, t) => s + (t.w + gap) * (t.h + gap), 0) / WALL_FILL;
 function wallLayout() {
-  const el = $('#wall'), vw = el.clientWidth; if (!vw) return;
-  let W = Math.round(state.size * 1.2), gap = Math.round((W * 0.09 + 8) * state.gap);
-  // Aantal kolommen volgt het aantal beelden: bij weinig beelden worden de tegels groter, zodat hetzelfde beeld niet steeds terugkomt.
-  const fit = Math.ceil(vw / (W + gap)) + 1, n = Math.max(3, Math.min(wall.items.length, Math.max(Math.round(Math.sqrt(wall.items.length * 1.6)), Math.min(fit, Math.round(wall.items.length / 4)))));
-  if (n < fit) { W = Math.ceil(vw / (n - 1)) - gap; gap = Math.round((W * 0.09 + 8) * state.gap); W = Math.ceil(vw / (n - 1)) - gap; }
-  wall.W = W; wall.gap = gap; wall.base = Math.round(state.size * 1.2);
-  wall.cols = Array.from({ length: n }, () => ({ h: 0, tiles: [] }));
-  for (const it of wall.items) {
-    const c = wall.cols.reduce((a, b) => b.h < a.h ? b : a), hh = Math.round(visual(it) ? W * (it.w ? it.h / it.w : 0.75) : W * 0.72);
-    c.tiles.push({ it, y: c.h, h: hh, n: ++wall.seq, shift: 0 }); c.h += hh + gap;
+  const el = $('#wall'), vw = el.clientWidth, vh = el.clientHeight; if (!vw) return;
+  const base = Math.round(state.size * 1.2); wall.base = base;
+  // Bij weinig beelden worden de tegels groter, zodat het vlak minstens het scherm vult en hetzelfde beeld niet steeds terugkomt.
+  let unit = base, A = 0, Wd = 0, Hd = 0, gap = 0, dims = [];
+  for (let pass = 0; pass < 3; pass++) {
+    gap = wallGapFor(unit); dims = wall.items.map(it => wallDims(it, unit));
+    A = wallArea(dims, gap); Wd = Math.sqrt(A * vw / vh); Hd = A / Wd;
+    const need = Math.max(vw * 1.15 / Wd, vh * 1.15 / Hd);
+    if (need <= 1.001) break;
+    unit = Math.min(unit * need, vw * 0.36);
   }
+  wall.Wd = Math.max(Wd, vw * 1.15); wall.Hd = Math.max(Hd, vh * 1.15); wall.gap = gap; wall.unit = unit; wall.A = wall.Wd * wall.Hd;
+  // Beginplek: een los raster met flink wat toeval (om en om verspringend), de nieuwste beelden linksboven.
+  const n = wall.items.length, cols = Math.max(1, Math.round(Math.sqrt(n * wall.Wd / wall.Hd))), rows = Math.ceil(n / cols), cw = wall.Wd / cols, ch = wall.Hd / rows;
+  wall.tiles = wall.items.map((it, i) => {
+    const c = i % cols, r = Math.floor(i / cols), j1 = hash01(it.id + 'x') - 0.5, j2 = hash01(it.id + 'y') - 0.5;
+    const x = (c + 0.5 + (r % 2 ? 0.25 : -0.25) + j1 * 0.55) * cw, y = (r + 0.5 + j2 * 0.55) * ch;
+    return { it, w: dims[i].w, h: dims[i].h, x, y, px: x, py: y, n: ++wall.seq, ph: hash01(it.id + 'p') * 6.283, kx: 0, ky: 0 };
+  });
+  wall.pin = wall.near = null; wall.settle = 0;
+  wallRelax(160);
+  for (const t of wall.tiles) { t.px = t.x; t.py = t.y; }
+  wall.ox = 0; wall.oy = 0;
   for (const el2 of wall.live.values()) el2.remove();
   wall.live.clear();
 }
-/** Hoe ver kolom k is doorgeschoven: eigen positie, drijven, een vaste verspringing per kolom en de correctie na weghalen. */
-const wallOff = (k, col) => wall.oy + wall.drift * (1 + (mod(k, 3) - 1) * 0.35) + mod(k * 197, 977) + ((col.adj && col.adj.get(k)) || 0);
-/** Haalt tegels uit de wand zonder alles opnieuw te leggen: de tegels eronder schuiven omhoog en vullen de plek. */
+/** Duwt overlappende beelden uit elkaar, langs de korte kant van de overlap. Vastgezette beelden (`wall.pin`) blijven staan. */
+function wallRelax(iters) {
+  const Wd = wall.Wd, Hd = wall.Hd, g = wall.gap, near = wall.near;
+  let T = wall.tiles, pin = wall.pin;
+  // Na invoegen of weghalen hoeft alleen de buurt van die plek opnieuw: dat houdt het vlot bij een grote bibliotheek.
+  // Beelden net buiten de buurt doen mee als vaste rand, zodat er niets over ze heen schuift.
+  if (near) {
+    const dist = t => Math.max(Math.abs(wrapD(t.x - near.x, Wd)), Math.abs(wrapD(t.y - near.y, Hd)));
+    const edge = near.r + wall.unit * 1.6;
+    T = T.filter(t => dist(t) < edge);
+    pin = new Set([...(pin || []), ...T.filter(t => dist(t) >= near.r)]);
+  }
+  const n = T.length; if (n < 2) return;
+  const fix = (a, b) => {
+    const dx = wrapD(b.x - a.x, Wd), ox = (a.w + b.w) / 2 + g - Math.abs(dx); if (ox <= 0) return 0;
+    const dy = wrapD(b.y - a.y, Hd), oy = (a.h + b.h) / 2 + g - Math.abs(dy); if (oy <= 0) return 0;
+    const pa = pin && pin.has(a), pb = pin && pin.has(b); if (pa && pb) return 0;
+    const fa = pa ? 0 : pb ? 1 : 0.5, fb = pb ? 0 : pa ? 1 : 0.5;
+    if (ox < oy) { const s = dx > 0 || (dx === 0 && a.n < b.n) ? 1 : -1, m = ox * 1.02; a.x -= s * m * fa; b.x += s * m * fb; }
+    else { const s = dy > 0 || (dy === 0 && a.n < b.n) ? 1 : -1, m = oy * 1.02; a.y -= s * m * fa; b.y += s * m * fb; }
+    return 1;
+  };
+  let big = 0; for (const t of T) big = Math.max(big, t.w, t.h);
+  const gx = Math.floor(Wd / (big + g)), gy = Math.floor(Hd / (big + g)), grid = n > 120 && gx >= 3 && gy >= 3;
+  for (let k = 0; k < iters; k++) {
+    let moved = 0;
+    if (!grid) { for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) moved += fix(T[i], T[j]); }
+    else {
+      const cells = Array.from({ length: gx * gy }, () => []), cwx = Wd / gx, cwy = Hd / gy;
+      T.forEach((t, i) => { t.cx = Math.floor(mod(t.x, Wd) / cwx) % gx; t.cy = Math.floor(mod(t.y, Hd) / cwy) % gy; cells[t.cx * gy + t.cy].push(i); });
+      for (let i = 0; i < n; i++) {
+        const a = T[i];
+        for (let ddx = -1; ddx <= 1; ddx++) for (let ddy = -1; ddy <= 1; ddy++) for (const j of cells[mod(a.cx + ddx, gx) * gy + mod(a.cy + ddy, gy)]) if (j > i) moved += fix(a, T[j]);
+      }
+    }
+    if (!moved) break;
+  }
+}
+/** Zet alle plekken zo dat ze dicht bij het midden van het scherm liggen, zodat het vlak daarna om dat punt kan groeien of krimpen. */
+function wallRebase() {
+  const el = $('#wall'), cx = wall.ox + el.clientWidth / 2, cy = wall.oy + el.clientHeight / 2;
+  for (const t of wall.tiles) {
+    const mx = Math.round((t.px - cx) / wall.Wd), my = Math.round((t.py - cy) / wall.Hd);
+    t.px -= mx * wall.Wd; t.x -= mx * wall.Wd; t.kx += mx; t.py -= my * wall.Hd; t.y -= my * wall.Hd; t.ky += my;
+  }
+}
+/** Groeit of krimpt het vlak rond punt p, zodat er per beeld even veel lucht blijft. */
+function wallScale(p, s) {
+  wall.Wd *= s; wall.Hd *= s;
+  for (const t of wall.tiles) { t.x = p.x + wrapD(t.x - p.x, wall.Wd / s) * s; t.y = p.y + wrapD(t.y - p.y, wall.Hd / s) * s; }
+}
+/** Het punt op het vlak onder een plek op het scherm (of het midden van het scherm). */
+function wallPoint(at) {
+  const el = $('#wall'), r = el.getBoundingClientRect();
+  const x = at ? clamp(at.x - r.left, 40, r.width - 40) : r.width / 2, y = at ? clamp(at.y - r.top, 40, r.height - 40) : r.height / 2;
+  return { x: wall.ox + x, y: wall.oy + y };
+}
+/** Nieuwe beelden komen op de plek waar je ze loslaat; de beelden eromheen schuiven op om plaats te maken. */
+function wallInsert(items, at) {
+  wallRebase();
+  const p = wallPoint(at), fresh = items.map(it => { const d = wallDims(it, wall.unit); return { it, w: d.w, h: d.h, n: ++wall.seq, ph: hash01(it.id + 'p') * 6.283, kx: 0, ky: 0 }; });
+  const add = wallArea(fresh, wall.gap), s = Math.sqrt((wall.A + add) / wall.A); wall.A += add;
+  wallScale(p, s);
+  // De nieuwste ligt precies op de plek; de rest van een stapel er in een spiraal omheen.
+  fresh.reverse().forEach((t, i) => { const a = i * 2.4, r = i ? 60 * Math.sqrt(i) : 0; t.x = t.px = p.x + Math.cos(a) * r; t.y = t.py = p.y + Math.sin(a) * r; });
+  wall.tiles.push(...fresh);
+  wall.pin = new Set([fresh[0]]); wall.near = { x: p.x, y: p.y, r: wall.unit * 4 + 60 * Math.sqrt(fresh.length) }; wallRelax(60); wall.settle = 40;
+  return fresh;
+}
+/** Haalt beelden uit het vlak: de buren drijven naar het gat en vullen het op. */
+function wallDrop(tiles) {
+  if (!tiles.length) return;
+  wallRebase();
+  const el = $('#wall'), vw = el.clientWidth, vh = el.clientHeight, gone = new Set(tiles);
+  wall.tiles = wall.tiles.filter(t => !gone.has(t));
+  for (const hole of tiles) {
+    const p = { x: hole.x, y: hole.y }, size = (hole.w + hole.h) / 2 + wall.gap, R = size * 2.6;
+    const cut = wallArea([hole], wall.gap), s = Math.sqrt(Math.max(vw * vh * 1.3, wall.A - cut) / wall.A);
+    wall.A *= s * s; if (s < 1 && wall.Wd * s > vw * 1.15 && wall.Hd * s > vh * 1.15) wallScale(p, s);
+    for (const t of wall.tiles) {
+      const dx = wrapD(p.x - t.x, wall.Wd), dy = wrapD(p.y - t.y, wall.Hd), d = Math.hypot(dx, dy) || 1;
+      if (d >= R) continue;
+      const m = Math.min(d * 0.7, size * 0.6 * (1 - d / R));
+      t.x += dx / d * m; t.y += dy / d * m;
+    }
+  }
+  wall.pin = null; wall.near = { x: tiles[0].x, y: tiles[0].y, r: wall.unit * 4 }; wallRelax(60); wall.settle = 30;
+}
+/** Oude naam: gebruikt door weggooien met X. */
 function wallRemove(ids) {
-  if (!wall.on || !wall.cols.length) return;
-  const el = $('#wall'), vw = el.clientWidth, step = wall.W + wall.gap, n = wall.cols.length;
-  const left = wall.items.filter(it => !ids.has(it.id));
-  if (left.length === wall.items.length) return;
-  if (wall.cols.some(c => c.tiles.length && c.tiles.every(t => ids.has(t.it.id)))) { wall.items = []; return; } // een kolom raakt leeg: dan opnieuw leggen
-  wall.cols.forEach((col, ci) => {
-    let d = 0; const keep = [];
-    for (const t of col.tiles) { if (ids.has(t.it.id)) { d += t.h + wall.gap; continue; } if (d) { t.y -= d; t.shift += d; } keep.push(t); }
-    if (!d) return;
-    const H = col.h; col.adj = col.adj || new Map();
-    // De herhaling die nu in beeld is blijft op haar plek staan.
-    for (let k = Math.floor(wall.ox / step) - 1; k * step - wall.ox < vw; k++) if (mod(k, n) === ci) col.adj.set(k, (col.adj.get(k) || 0) - Math.floor(wallOff(k, col) / H) * d);
-    col.tiles = keep; col.h = H - d;
-  });
-  wall.items = left;
+  if (!wall.on || !wall.tiles.length) return;
+  wallDrop(wall.tiles.filter(t => ids.has(t.it.id)));
+  wall.items = wall.items.filter(it => !ids.has(it.id));
+}
+/** Zoomen: alles wordt groter of kleiner rond het midden van het scherm; de indeling blijft. */
+function wallZoom() {
+  const base = Math.round(state.size * 1.2), r = base / wall.base, el = $('#wall'), vw = el.clientWidth, vh = el.clientHeight;
+  if (!wall.tiles.length || !isFinite(r) || r === 1) return;
+  if (wall.Wd * r < vw * 1.15 || wall.Hd * r < vh * 1.15) return wallLayout();
+  wallRebase();
+  const c = { x: wall.ox + vw / 2, y: wall.oy + vh / 2 };
+  for (const t of wall.tiles) {
+    t.w = Math.round(t.w * r); t.h = Math.round(t.h * r);
+    t.x = c.x + (t.x - c.x) * r; t.y = c.y + (t.y - c.y) * r; t.px = c.x + (t.px - c.x) * r; t.py = c.y + (t.py - c.y) * r;
+  }
+  wall.Wd *= r; wall.Hd *= r; wall.A *= r * r; wall.gap = Math.round(wall.gap * r); wall.unit *= r; wall.base = base;
 }
 function wallTile(t) {
   const it = t.it;
   const el = h('button', { type: 'button', class: 'wtile', 'data-id': it.id, 'aria-label': it.title || (it.type === 'image' ? 'Afbeelding' : it.type === 'note' ? 'Notitie' : it.url) }, visual(it) ? thumbEl(it) : linkCard(it), h('span', { class: 'heart' + (it.liked ? ' on' : ''), text: '♥' }));
-  el.style.width = wall.W + 'px'; el.style.height = t.h + 'px';
   return el;
 }
-function wallFrame() {
+function wallFrame(now) {
   wall.raf = 0;
   if (!wall.on) return;
-  const el = $('#wall'), vw = el.clientWidth, vh = el.clientHeight, step = wall.W + wall.gap, n = wall.cols.length;
+  const el = $('#wall'), vw = el.clientWidth, vh = el.clientHeight, Wd = wall.Wd, Hd = wall.Hd;
   // beweging: uitrollen na slepen, en zacht drijven als je niets doet
-  if (wall.glide) wallGlide(vw, vh, step, n);
-  else if (!wall.drag) { wall.ox += wall.vx; wall.oy += wall.vy; wall.vx *= 0.93; wall.vy *= 0.93; }
+  if (!wall.drag) { wall.ox += wall.vx; wall.oy += wall.vy; wall.vx *= 0.93; wall.vy *= 0.93; }
   const idle = performance.now() - wall.quiet > 900 && !wall.drag && !wall.over && !calm.matches && detailId == null && !ql.id && !km.open;
-  wall.speed += ((idle ? 0.32 : 0) - wall.speed) * 0.04;
-  wall.drift += wall.speed;
-  const used = new Set(), world = $('#wallWorld');
-  for (const c of wall.cols) for (const t of c.tiles) if (t.shift) { t.shift *= 0.8; if (Math.abs(t.shift) < 0.5) t.shift = 0; }
-  for (let k = Math.floor(wall.ox / step) - 1; k * step - wall.ox < vw; k++) {
-    const col = wall.cols[mod(k, n)]; if (!col.h) continue;
-    const x = k * step - wall.ox, off = wallOff(k, col);
-    const base = mod(off, col.h);
-    for (let i = 0; i < col.tiles.length; i++) {
-      const t = col.tiles[i], y0 = t.y - base;
-      for (let m = Math.floor((-t.h - 120 - y0) / col.h) + 1; y0 + m * col.h < vh + 120; m++) {
-        const key = k + '|' + m + '|' + t.n; used.add(key);
-        let node = wall.live.get(key);
-        if (!node) { node = wallTile(t); wall.live.set(key, node); world.append(node); }
-        node.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + (y0 + m * col.h + t.shift).toFixed(1) + 'px,0)';
-      }
+  wall.speed += ((idle ? 0.3 : 0) - wall.speed) * 0.04;
+  wall.ox += wall.speed * 0.4; wall.oy += wall.speed;
+  if (wall.settle > 0) { wallRelax(2); if (!--wall.settle) wall.pin = wall.near = null; }
+  const ease = calm.matches ? 1 : 0.11, bob = calm.matches ? 0 : 3.5, used = new Set(), world = $('#wallWorld');
+  for (const t of wall.tiles) {
+    const dx = wrapD(t.x - t.px, Wd), dy = wrapD(t.y - t.py, Hd);
+    t.px += Math.abs(dx) < 0.3 ? dx : dx * ease; t.py += Math.abs(dy) < 0.3 ? dy : dy * ease;
+    const bx = t.px - t.w / 2 - wall.ox + Math.sin(now * 0.00031 + t.ph) * bob, by = t.py - t.h / 2 - wall.oy + Math.cos(now * 0.00027 + t.ph * 1.3) * bob;
+    for (let i = Math.ceil((-t.w - 80 - bx) / Wd); bx + i * Wd < vw + 80; i++) for (let j = Math.ceil((-t.h - 120 - by) / Hd); by + j * Hd < vh + 120; j++) {
+      const key = t.n + '|' + (i + t.kx) + '|' + (j + t.ky); used.add(key);
+      let node = wall.live.get(key);
+      if (!node) { node = wallTile(t); wall.live.set(key, node); world.append(node); }
+      if (node._w !== t.w || node._h !== t.h) { node.style.width = t.w + 'px'; node.style.height = t.h + 'px'; node._w = t.w; node._h = t.h; }
+      node.style.transform = 'translate3d(' + (bx + i * Wd).toFixed(1) + 'px,' + (by + j * Hd).toFixed(1) + 'px,0)';
     }
   }
   for (const [key, node] of wall.live) if (!used.has(key)) { node.remove(); wall.live.delete(key); }
   wall.raf = requestAnimationFrame(wallFrame);
 }
-/** Schuift de wand zo dat beeld `id` in het midden staat (de dichtstbijzijnde herhaling). Roept `then` aan als hij er is. */
-function wallCenter(id, then) {
-  const n = wall.cols.length, ci = wall.cols.findIndex(c => c.tiles.some(t => t.it.id === id));
-  if (ci < 0) return false;
-  const el = $('#wall'), vw = el.clientWidth, step = wall.W + wall.gap;
-  // De kolom met dit beeld die het dichtst bij het midden ligt (tegels staan 24px van de linkerrand).
-  const want = (wall.ox + vw / 2 - 24 - wall.W / 2) / step;
-  let k = Math.round(want); for (let d = 0; d < n; d++) { if (mod(k + d, n) === ci) { k += d; break; } if (mod(k - d, n) === ci) { k -= d; break; } }
-  wall.vx = wall.vy = 0; wall.speed = 0;
-  wall.glide = { k, t: wall.cols[ci].tiles.find(t => t.it.id === id), then, start: performance.now() };
-  if (calm.matches) { wallGlide(vw, el.clientHeight, step, n, true); }
-  if (!wall.raf) wall.raf = requestAnimationFrame(wallFrame);
-  return true;
-}
-function wallGlide(vw, vh, step, n, jump) {
-  const g = wall.glide, col = wall.cols[mod(g.k, n)];
-  if (!col || !col.tiles.includes(g.t)) { wall.glide = null; return; }
-  wall.quiet = performance.now(); // niet drijven zolang hij schuift
-  const dx = g.k * step + 24 + wall.W / 2 - vw / 2 - wall.ox;
-  let dy = g.t.y + g.t.h / 2 - vh / 2 - wallOff(g.k, col); dy -= Math.round(dy / col.h) * col.h;
-  const f = jump ? 1 : 0.14;
-  wall.ox += dx * f; wall.oy += dy * f;
-  if (jump || (Math.abs(dx) < 1.5 && Math.abs(dy) < 1.5) || performance.now() - g.start > 2500) {
-    wall.glide = null;
-    // even laten liggen voordat de wand weer gaat drijven
-    wall.quiet = performance.now() + 1600;
-    if (g.then) requestAnimationFrame(() => requestAnimationFrame(g.then));
-  }
-}
-/** Grijp je zelf de wand terwijl hij schuift, dan stopt hij meteen; de rimpeling komt dan waar het beeld nu staat. */
-function wallGlideStop() { const g = wall.glide; wall.glide = null; if (g && g.then) g.then(); }
 function wallShow(list) {
-  const same = wall.on && wall.items.length === list.length && wall.items.every((it, i) => it === list[i]) && wall.base === Math.round(state.size * 1.2);
-  wall.items = list; wall.on = true;
-  if (!same) wallLayout();
+  const base = Math.round(state.size * 1.2), was = wall.on; wall.on = true;
+  if (!was || !wall.tiles.length || wall.base !== base) { wall.items = list; wall.at = null; wallLayout(); }
+  else {
+    const now = new Map(list.map(it => [it.id, it])), have = new Set(wall.tiles.map(t => t.it.id));
+    const added = list.filter(it => !have.has(it.id)), removed = wall.tiles.filter(t => !now.has(t.it.id));
+    const sameOrder = !added.length && !removed.length && wall.items.length === list.length && wall.items.every((it, i) => it.id === list[i].id);
+    if (!added.length && !removed.length && !sameOrder) { wall.items = list; wallLayout(); } // andere volgorde (herontdekken, willekeurig): opnieuw leggen
+    else if (added.length + removed.length > Math.max(12, wall.tiles.length * 0.25)) { wall.items = list; wallLayout(); } // een ander filter
+    else {
+      for (const t of wall.tiles) if (now.has(t.it.id)) t.it = now.get(t.it.id);
+      if (removed.length) wallDrop(removed);
+      if (added.length) wallInsert(added, wall.at);
+      wall.items = list;
+    }
+    wall.at = null;
+  }
   if (!wall.raf) wall.raf = requestAnimationFrame(wallFrame);
 }
 function wallStop() { wall.on = false; if (wall.raf) cancelAnimationFrame(wall.raf); wall.raf = 0; }
@@ -2281,13 +2374,13 @@ function initWall() {
   const el = $('#wall');
   const touch = () => { wall.quiet = performance.now(); };
   el.addEventListener('wheel', e => {
-    e.preventDefault(); touch(); wallGlideStop();
+    e.preventDefault(); touch();
     if (e.ctrlKey || e.metaKey) { setSize(state.size * Math.exp(-clamp(e.deltaY, -30, 30) * 0.012)); return; }
     wall.ox += e.deltaX; wall.oy += e.deltaY;
   }, { passive: false });
   el.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
-    touch(); wall.vx = wall.vy = 0; wallGlideStop();
+    touch(); wall.vx = wall.vy = 0;
     const tile = e.target.closest('.wtile');
     wall.drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, id: tile ? tile.dataset.id : null, heart: e.target.classList.contains('heart'), alt: e.altKey, lx: 0, ly: 0 };
     el.setPointerCapture(e.pointerId);
@@ -2459,7 +2552,7 @@ function setSize(v) {
   state.size = Math.round(clamp(v, 90, 420));
   $('#size').value = state.size; $('#grid').style.setProperty('--col', state.size + 'px');
   saveMetaSoon(); measureWaveSoon();
-  if (wall.on) { const cx = wall.ox + $('#wall').clientWidth / 2, old = wall.W + wall.gap; wallLayout(); wall.ox = cx * (wall.W + wall.gap) / old - $('#wall').clientWidth / 2; }
+  if (wall.on) wallZoom();
 }
 const saveMetaSoon = debounce(() => saveMeta(), 400), measureWaveSoon = debounce(() => measureWave(), 120);
 
@@ -2690,9 +2783,9 @@ function initEvents() {
   addEventListener('drop', async e => {
     if (!hasPayload(e)) return;
     e.preventDefault(); depth = 0; $('#drop').hidden = true;
-    const at = sp.space ? toWorld(e.clientX, e.clientY) : null;
+    const at = sp.space ? toWorld(e.clientX, e.clientY) : null, spot = { x: e.clientX, y: e.clientY };
     const out = await ingest(e.dataTransfer);
-    landInSpace(out, at); afterAdd(out);
+    landInSpace(out, at); afterAdd(out, spot);
   });
   addEventListener('paste', async e => {
     const t = e.target, typing = t.closest && t.closest('input, textarea, [contenteditable="true"]');
