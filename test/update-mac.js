@@ -61,6 +61,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   for (let i = 0; i < 100 && !fs.existsSync(marker); i++) await sleep(300);
   ok(fs.existsSync(marker), 'na afsluiten is de app-map vervangen door de nieuwe versie');
   ok(sh('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', path.join(installed, 'Contents', 'Info.plist')]) === '9.9.9', 'de geïnstalleerde app is nu versie 9.9.9');
+  // Het script zet eerst de nieuwe app neer en ruimt daarna pas de oude op; een hele app-map weghalen duurt even.
+  for (let i = 0; i < 50 && fs.existsSync(installed + '.vorige'); i++) await sleep(200);
   ok(!fs.existsSync(installed + '.vorige'), 'de oude versie is opgeruimd');
   let signed = true; try { sh('/usr/bin/codesign', ['--verify', '--deep', '--strict', installed]); } catch { signed = false; }
   ok(signed, 'de vervangen app is geldig ondertekend');
