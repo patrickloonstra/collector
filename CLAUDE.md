@@ -23,9 +23,10 @@ Mac-app (Electron) voor beeldreferenties. De gebruiker is ontwerper, geen ontwik
 
 ## Vorm
 
-- De app opent in **Ontdek** (een eindeloze, drijvende wand, `wall*` in `ui/app.js`), niet in een lijst. Raster is de tweede keuze. De wand heeft geen kolommen: beelden liggen vrij verspreid op een vlak dat zich herhaalt, elk in een eigen maat (`wallDims`). `wallRelax` duwt overlappende beelden uit elkaar; na invoegen of weghalen alleen in de buurt (`wall.near`).
+- De app opent in **Ontdek** (een eindeloze, drijvende wand, `wall*` in `ui/app.js`), niet in een lijst. Raster is de tweede keuze. De wand heeft geen kolommen: beelden liggen vrij verspreid op een vlak dat zich herhaalt, elk in een eigen maat (`wallDims`). `wallRelax` duwt overlappende beelden uit elkaar; na invoegen of weghalen alleen in de buurt (`wall.near`). De volgorde loopt van het midden naar buiten: bij Nieuwste eerst ligt het nieuwste beeld midden op het scherm.
 - Sneltoetsen op het beeld onder de muis (of het geopende beeld): L love, C collect (naar de verzamelbak linksonder, `bak*`), X weggooien naar de prullenbak (het beeld krimpt weg en de rest schuift op, `shrinkAway`, `wallRemove`), spatie voorbeeld. Verder F volledig scherm, H herontdekken, ⌘K snelmenu.
 - Geen kleurbolletjes in de zijbalk; zoeken op kleur zit in het snelmenu.
+- Tijdfilter in de zijbalk onder "Wanneer" (`state.when`, `WHEN`, `inWhen`): afgelopen week, maand of jaar, aan en uit met één klik; werkt samen met de andere filters.
 - Beweging hoort erbij, maar respecteer `prefers-reduced-motion` (`calm`).
 - Elke start: een kort openingsscherm (logo, naam, getypte begroeting in een willekeurige taal, krabbelpatroon) dat naar beneden wegveegt. Alleen de allereerste keer volgt de uitleg in drie stappen (`onboarded` in de app-instellingen).
 - De gegevens van een beeld staan in een zwevend, inklapbaar venster rechts, nooit vastgeklikt aan de rand. Op het canvas opent het bij één klik.

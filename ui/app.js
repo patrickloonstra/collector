@@ -124,7 +124,11 @@ const state = {
   display: 'wall',   // wall (Ontdek) of grid (Raster)
   bak: [],           // verzamelbak: ids die je met C hebt opgepakt
   tagsOpen: false,
+  when: '',          // tijdfilter in de zijbalk: '' (altijd), 'week', 'maand' of 'jaar'
 };
+/** Tijdfilter: hoe ver terug, in milliseconden. */
+const WHEN = { week: ['Afgelopen week', 7 * 864e5], maand: ['Afgelopen maand', 30 * 864e5], jaar: ['Afgelopen jaar', 365 * 864e5] };
+const inWhen = (i, w = state.when) => !w || !WHEN[w] || Date.now() - (i.created || 0) <= WHEN[w][1];
 const urls = { thumb: new Map(), full: new Map() };
 function blobUrl(kind, id) {
   const m = urls[kind];
@@ -505,6 +509,7 @@ function visibleItems() {
   else if (v.kind === 'tag') a = a.filter(i => allTags(i).includes(v.tag));
   else if (v.kind === 'col') a = a.filter(i => (i.cols || []).includes(v.id));
   if (state.soort && v.kind !== 'trash') a = a.filter(i => allTags(i).includes(state.soort));
+  if (state.when && v.kind !== 'trash') a = a.filter(i => inWhen(i));
   const toks = state.q.toLowerCase().split(/\s+/).filter(Boolean);
   let ranked = false;
   if (toks.length) {
@@ -609,6 +614,9 @@ function renderSide() {
     item('Favorieten', items.filter(i => i.liked).length, { kind: 'liked' }, v.kind === 'liked'),
     item('Prullenbak', trashItems().length, { kind: 'trash' }, v.kind === 'trash'),
     ...(dupGroups().length ? [item('Dubbele beelden', dupGroups().reduce((t, g) => t + g.items.length - 1, 0), { kind: 'dups' }, v.kind === 'dups', warnIcon())] : []),
+    h('h2', null, 'Wanneer'),
+    ...Object.entries(WHEN).map(([k, [label]]) => h('button', { type: 'button', class: 'nav-item when', 'data-when': k, 'aria-pressed': state.when === k ? 'true' : 'false', onclick: () => { state.when = state.when === k ? '' : k; renderAll(); } },
+      h('span', { class: 'label', text: label }), h('span', { class: 'count', text: items.filter(i => inWhen(i, k)).length }))),
     h('h2', null, 'Collecties', h('button', { type: 'button', title: 'Nieuwe collectie', 'aria-label': 'Nieuwe collectie', onclick: async () => { const c = await newCol(); if (c) setView({ kind: 'col', id: c.id }); } }, '+')),
     ...(libCols().length ? libCols().map(c => colRow(c, (v.kind === 'col' || v.kind === 'space') && v.id === c.id)) : [h('div', { class: 'nav-empty', text: 'Groepeer beelden per onderwerp, als raster of op een vrij canvas.' })]),
   );
@@ -759,6 +767,7 @@ function renderGrid() {
   if (col) f.append(viewToggle(col, 'col'));
   if (state.color && !overview) f.append(h('span', { class: 'chip' }, h('i', { style: { background: state.color } }), 'Kleur ' + state.color, h('button', { type: 'button', 'aria-label': 'Kleurfilter wissen', onclick: () => setColor(null) }, '×')));
   if (state.soort && !overview && v.kind !== 'trash' && v.kind !== 'dups') f.append(h('span', { class: 'chip' }, state.soort[0].toUpperCase() + state.soort.slice(1), h('button', { type: 'button', 'aria-label': 'Soort wissen', onclick: () => { state.soort = ''; renderAll(); } }, '×')));
+  if (state.when && !overview && v.kind !== 'trash' && v.kind !== 'dups') f.append(h('span', { class: 'chip' }, WHEN[state.when][0], h('button', { type: 'button', 'aria-label': 'Tijdfilter wissen', onclick: () => { state.when = ''; renderAll(); } }, '×')));
   if (state.q && !overview) f.append(h('span', { class: 'chip' }, '"' + state.q + '"', h('button', { type: 'button', 'aria-label': 'Zoekterm wissen', onclick: () => { state.q = ''; $('#q').value = ''; renderGrid(); } }, '×')));
   const act = (label, run, cls) => f.append(h('button', { type: 'button', class: 'btn small ' + (cls || ''), onclick: run }, label));
   if (col) act('Delen', () => openShare(col));
@@ -2198,17 +2207,25 @@ function wallLayout() {
     unit = Math.min(unit * need, vw * 0.36);
   }
   wall.Wd = Math.max(Wd, vw * 1.15); wall.Hd = Math.max(Hd, vh * 1.15); wall.gap = gap; wall.unit = unit; wall.A = wall.Wd * wall.Hd;
-  // Beginplek: een los raster met flink wat toeval (om en om verspringend), de nieuwste beelden linksboven.
+  // Beginplek: een los raster met flink wat toeval (om en om verspringend). De volgorde loopt van het midden naar buiten:
+  // bij "Nieuwste eerst" ligt het nieuwste beeld in het midden van het scherm en waaiert het oudste naar de randen.
   const n = wall.items.length, cols = Math.max(1, Math.round(Math.sqrt(n * wall.Wd / wall.Hd))), rows = Math.ceil(n / cols), cw = wall.Wd / cols, ch = wall.Hd / rows;
+  const spots = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const x = (c + 0.5 + (r % 2 ? 0.25 : -0.25)) * cw, y = (r + 0.5) * ch;
+    spots.push({ x, y, d: Math.hypot((x - wall.Wd / 2) / wall.Wd, (y - wall.Hd / 2) / wall.Hd) + ((r * 7 + c * 13) % 10) * 0.004 });
+  }
+  spots.sort((a, b) => a.d - b.d);
   wall.tiles = wall.items.map((it, i) => {
-    const c = i % cols, r = Math.floor(i / cols), j1 = hash01(it.id + 'x') - 0.5, j2 = hash01(it.id + 'y') - 0.5;
-    const x = (c + 0.5 + (r % 2 ? 0.25 : -0.25) + j1 * 0.55) * cw, y = (r + 0.5 + j2 * 0.55) * ch;
+    const j1 = hash01(it.id + 'x') - 0.5, j2 = hash01(it.id + 'y') - 0.5;
+    const x = i ? spots[i].x + j1 * 0.55 * cw : wall.Wd / 2, y = i ? spots[i].y + j2 * 0.55 * ch : wall.Hd / 2;
     return { it, w: dims[i].w, h: dims[i].h, x, y, px: x, py: y, n: ++wall.seq, ph: hash01(it.id + 'p') * 6.283, kx: 0, ky: 0 };
   });
-  wall.pin = wall.near = null; wall.settle = 0;
-  wallRelax(160);
+  wall.near = null; wall.settle = 0;
+  wall.pin = wall.tiles.length ? new Set([wall.tiles[0]]) : null; // het eerste beeld (bij Nieuwste eerst: het nieuwste) blijft precies in het midden
+  wallRelax(160); wall.pin = null;
   for (const t of wall.tiles) { t.px = t.x; t.py = t.y; }
-  wall.ox = 0; wall.oy = 0;
+  wall.ox = wall.Wd / 2 - vw / 2; wall.oy = wall.Hd / 2 - vh / 2; // het midden van het vlak midden op het scherm
   for (const el2 of wall.live.values()) el2.remove();
   wall.live.clear();
 }

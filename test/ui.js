@@ -58,6 +58,14 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   const lay0 = await indeling();
   ok(await p.$eval('#gridWrap', e => e.hidden) && vol.bedekt > 0.3 && vol.leeg === 0 && lay0.overlap < 0.02 && vol.links >= vol.n * 0.6 && vol.soorten === imgs.length, 'met ' + imgs.length + ' beelden opent Ontdek: losse beelden verspreid over het hele scherm (' + Math.round(vol.bedekt * 100) + '% bedekt, geen lege vlakken, geen overlap, geen kolommen, alle ' + vol.soorten + ' beelden doen mee)');
   ok((await p.getAttribute('#mode button[data-mode="wall"]', 'aria-pressed')) === 'true', 'onderin staat Ontdek aan');
+  { // het nieuwste beeld (het laatst toegevoegde) ligt in het midden, het oudste verder naar buiten
+    const titel = f => path.basename(f).replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ');
+    const m = await p.evaluate(([nieuw, oud]) => {
+      const w = document.querySelector('#wall').getBoundingClientRect(), at = l => Math.min(...[...document.querySelectorAll('.wtile[aria-label="' + l + '"]')].map(t => { const r = t.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - w.left - w.width / 2, r.top + r.height / 2 - w.top - w.height / 2); }));
+      return { nieuw: Math.round(at(nieuw)), oud: Math.round(at(oud)) };
+    }, [titel(imgs[imgs.length - 1]), titel(imgs[0])]);
+    ok(m.nieuw < 140 && m.nieuw < m.oud, 'het nieuwste beeld ligt in het midden (' + m.nieuw + ' px), het oudste verder weg (' + m.oud + ' px)');
+  }
   // drijven: zonder iets te doen bewegen de tegels
   await p.mouse.move(100, 500); // buiten de wand (zijbalk)
   const pos = () => p.$$eval('.wtile', e => e.slice(0, 6).map(x => x.style.transform).join(';'));
@@ -282,6 +290,24 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   ok(await p.$$eval('.egg-hi span', e => e.length === 1 && e[0].textContent.length > 2), 'wie teruggroet in het snelmenu krijgt een groet terug');
   if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'groet.png') });
   await p.waitForTimeout(3000); ok(await p.$$eval('.egg-hi', e => e.length) === 0, 'en die verdwijnt vanzelf');
+  { // Tijdfilter in de zijbalk: alleen wat je de afgelopen week, maand of jaar hebt toegevoegd
+    // Drie beelden krijgen een oudere datum (via de opslag van de app), daarna opnieuw laden.
+    await p.evaluate(async () => {
+      const h = { 'X-Collector': '1' }, items = (await (await fetch('api/store/items', { headers: h })).json()).filter(i => !i.trashed);
+      const dagen = [12, 40, 400];
+      for (let k = 0; k < 3; k++) { const it = items[k]; it.created = Date.now() - dagen[k] * 864e5; await fetch('api/store/items/' + encodeURIComponent(it.id), { method: 'PUT', headers: h, body: JSON.stringify(it) }); }
+    });
+    await p.reload(); await p.waitForSelector('#splash', { state: 'detached', timeout: 10000 }); await p.click('#nav >> text=Alles'); await p.waitForTimeout(400);
+    const alles = +(await p.textContent('#nav .nav-item:has-text("Alles") .count'));
+    const tel = k => p.textContent('#nav .nav-item.when[data-when="' + k + '"] .count').then(Number);
+    ok(await tel('week') === alles - 3 && await tel('maand') === alles - 2 && await tel('jaar') === alles - 1, 'de zijbalk telt per periode: week ' + await tel('week') + ', maand ' + await tel('maand') + ', jaar ' + await tel('jaar') + ' van ' + alles);
+    await p.click('#nav .nav-item.when[data-when="maand"]'); await p.waitForTimeout(400);
+    const zichtbaar = () => p.evaluate(() => new Set([...document.querySelectorAll('.wtile, #grid .card')].map(e => e.dataset.id)).size);
+    ok(await zichtbaar() === alles - 2 && (await p.textContent('#filters')).includes('Afgelopen maand') && await p.getAttribute('#nav .nav-item.when[data-when="maand"]', 'aria-pressed') === 'true', 'Afgelopen maand toont alleen de beelden van de laatste dertig dagen (' + await zichtbaar() + ')');
+    await shot('tijdfilter');
+    await p.click('#nav .nav-item.when[data-when="maand"]'); await p.waitForTimeout(400);
+    ok(await zichtbaar() === alles, 'nog een keer klikken zet het filter weer uit');
+  }
   ok(errs.length === 0, errs.length ? 'fouten: ' + errs.slice(0, 3).join(' / ') : 'geen fouten in de pagina');
   await browser.close(); await srv.close(); fs.rmSync(tmp, { recursive: true, force: true });
   console.log(failed ? failed + ' mislukt' : 'Alles geslaagd'); process.exit(failed ? 1 : 0);

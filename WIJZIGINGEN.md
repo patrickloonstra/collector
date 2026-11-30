@@ -2,6 +2,15 @@
 
 Het bovenste blok hoort bij de versie in `package.json` en verschijnt als toelichting bij de release.
 
+## 0.1.15
+
+- **Ontdek is losser:** de beelden staan niet meer in kolommen maar liggen vrij verspreid, elk in een eigen maat, met lucht ertussen. Ze deinen heel licht mee terwijl de wand drijft.
+- **Het nieuwste in het midden:** bij "Nieuwste eerst" ligt je nieuwste beeld midden op het scherm en waaieren oudere beelden steeds verder naar buiten.
+- **Filteren op tijd:** in de zijbalk staat onder "Wanneer" de afgelopen week, maand en jaar, met het aantal beelden erbij. Klik er een aan om alleen die beelden te zien; nog een keer klikken zet het filter weer uit.
+- **Een beeld landt waar je het loslaat:** sleep je een beeld op de wand, dan komt het precies op die plek en schuiven de beelden eromheen opzij. Via de plus of de browserextensie landt het midden in beeld. De wand scrolt niet meer eerst ergens anders heen.
+- **Weggooien zie je gebeuren:** gooi je met X een beeld weg, dan krimpt het weg en drijven de buren rustig naar het gat tot het gevuld is.
+- **Een sterkere rimpeling:** bij een nieuw beeld en bij een like is de rimpeling duidelijker, met meer ringen en een golf die verder doorloopt naar de beelden eromheen.
+
 ## 0.1.14
 
 - **Een nieuw beeld krijgt een plek in het midden:** voeg je een beeld toe, dan schuift de wand (of het raster) zo dat het nieuwe beeld midden in beeld staat. Het komt er als een rimpeling in te liggen: eerst klein en wazig, dan scherp, terwijl de golf doorloopt naar de beelden eromheen. Sleep of scrol je zelf, dan stopt het schuiven meteen. Voeg je een hele stapel toe, dan rimpelen alleen de laatste paar.
