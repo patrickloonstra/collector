@@ -2,6 +2,10 @@
 
 Het bovenste blok hoort bij de versie in `package.json` en verschijnt als toelichting bij de release.
 
+## 0.1.14
+
+- **Een nieuw beeld krijgt een plek in het midden:** voeg je een beeld toe, dan schuift de wand (of het raster) zo dat het nieuwe beeld midden in beeld staat. Het komt er als een rimpeling in te liggen: eerst klein en wazig, dan scherp, terwijl de golf doorloopt naar de beelden eromheen. Sleep of scrol je zelf, dan stopt het schuiven meteen. Voeg je een hele stapel toe, dan rimpelen alleen de laatste paar.
+
 ## 0.1.13
 
 - **De rimpeling loopt door:** geef je een beeld een like, dan deinen de beelden eromheen mee. Dichtbij flink, verder weg later en steeds minder, zoals rond een druppel in water. Er loopt ook een zachte kring over de hele wand.
