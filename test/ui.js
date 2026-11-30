@@ -52,11 +52,13 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
     let hit = 0, tot = 0, leeg = 0;
     for (let x = w.left + 10; x < w.right; x += 24) for (let y = w.top + 10; y < w.bottom; y += 24) { tot++; if (rs.some(r => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)) hit++; }
     for (let x = w.left; x + 420 <= w.right + 1; x += 210) for (let y = w.top; y + 420 <= w.bottom + 1; y += 210) if (!rs.some(r => r.right > x && r.left < x + 420 && r.bottom > y && r.top < y + 420)) leeg++;
-    const links = new Set(rs.map(r => Math.round(r.left / 12))).size;
+    // kopieën van hetzelfde beeld liggen in het herhalende vlak recht onder elkaar; tel daarom per beeld één keer
+    const een = new Map(); document.querySelectorAll('.wtile').forEach(t => { if (!een.has(t.dataset.id)) een.set(t.dataset.id, t.getBoundingClientRect()); });
+    const links = new Set([...een.values()].map(r => Math.round(r.left / 12))).size;
     return { bedekt: hit / tot, leeg, links, n: rs.length, soorten: new Set([...document.querySelectorAll('.wtile')].map(t => t.dataset.id)).size };
   });
   const lay0 = await indeling();
-  ok(await p.$eval('#gridWrap', e => e.hidden) && vol.bedekt > 0.3 && vol.leeg === 0 && lay0.overlap < 0.02 && vol.links >= vol.n * 0.6 && vol.soorten === imgs.length, 'met ' + imgs.length + ' beelden opent Ontdek: losse beelden verspreid over het hele scherm (' + Math.round(vol.bedekt * 100) + '% bedekt, geen lege vlakken, geen overlap, geen kolommen, alle ' + vol.soorten + ' beelden doen mee)');
+  ok(await p.$eval('#gridWrap', e => e.hidden) && vol.bedekt > 0.3 && vol.leeg === 0 && lay0.overlap < 0.02 && vol.links >= vol.soorten * 0.6 && vol.soorten === imgs.length, 'met ' + imgs.length + ' beelden opent Ontdek: losse beelden verspreid over het hele scherm (' + Math.round(vol.bedekt * 100) + '% bedekt, ' + vol.leeg + ' lege vlakken, overlap ' + lay0.overlap.toFixed(3) + ', ' + vol.links + ' verschillende linkerkanten bij ' + vol.soorten + ' beelden, alle ' + vol.soorten + ' beelden doen mee)');
   ok((await p.getAttribute('#mode button[data-mode="wall"]', 'aria-pressed')) === 'true', 'onderin staat Ontdek aan');
   { // het nieuwste beeld (het laatst toegevoegde) ligt in het midden, het oudste verder naar buiten
     const titel = f => path.basename(f).replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ');
@@ -190,7 +192,8 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
     const plek = await p.evaluate(() => Math.min(...[...document.querySelectorAll('.wtile[aria-label="gesleept blauw"]')].map(t => { const r = t.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - 470, r.top + r.height / 2 - 290); })));
     ok(plek < 40, 'een gesleept beeld landt waar je het loslaat (' + Math.round(plek) + ' px ernaast) en rimpelt daar');
     await p.waitForTimeout(1900);
-    ok((await indeling()).overlap < 0.03, 'de beelden eromheen hebben plaatsgemaakt');
+    const ov2 = (await indeling()).overlap;
+    ok(ov2 < 0.03, 'de beelden eromheen hebben plaatsgemaakt (overlap ' + ov2.toFixed(3) + ')');
   }
   { // X op het beeld onder de muis: het krimpt weg en de buren drijven naar het gat
     const t1 = +(await p.textContent('#nav .nav-item:has-text("Prullenbak") .count')), gat = await opBeeld(), voor = await indeling();

@@ -758,3 +758,22 @@ html[data-shell="mac"] .top { padding-top: 12px; }
 .nav-item.when[aria-pressed="true"] { background: rgba(0,0,0,.07); }
 @media (prefers-color-scheme: dark) { .nav-item.when[aria-pressed="true"] { background: rgba(255,255,255,.1); } }
 .nav-item.when[aria-pressed="true"] .label::after { content: " ✓"; opacity: .55; }
+/* Zoeken op de wand: wat niet past dimt (licht) of vervaagt aan de rand (magneet) */
+.wall[data-search] .wtile img { transition: scale .28s cubic-bezier(.2,.7,.2,1), box-shadow .28s, opacity .45s ease, filter .45s ease; }
+.wall[data-search] .wtile > .linkcard { transition: opacity .45s ease, filter .45s ease; }
+.wall[data-search="licht"] .wtile.dim img, .wall[data-search="licht"] .wtile.dim > .linkcard { opacity: .14; filter: grayscale(1); }
+.wall[data-search="magneet"] .wtile.dim img, .wall[data-search="magneet"] .wtile.dim > .linkcard { opacity: .28; filter: grayscale(.8) blur(2px); }
+.wall-world { transform-origin: 50% 50%; }
+/* Speeltuin (alleen in de webversie met ?speeltuin) */
+.speeltuin { position: fixed; top: 64px; right: 16px; z-index: 60; width: 272px; max-height: calc(100vh - 150px); overflow: auto; background: var(--bg); border: 1px solid var(--line, rgba(0,0,0,.12)); border-radius: 12px; font-size: 13px; }
+.speeltuin .thead { display: block; width: 100%; text-align: left; padding: 10px 14px; border: 0; background: none; font-weight: 600; cursor: pointer; }
+.speeltuin.dicht .tbody { display: none; }
+.speeltuin .tbody { padding: 2px 14px 14px; display: grid; gap: 10px; }
+.speeltuin .trow { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; }
+.speeltuin .trow input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: currentColor; }
+.speeltuin .trow.keus { grid-template-columns: 1fr; }
+.speeltuin .trow select { width: 100%; font: inherit; padding: 5px 6px; border-radius: 7px; border: 1px solid var(--line, rgba(0,0,0,.15)); background: var(--bg); color: inherit; }
+.speeltuin .tv { color: var(--muted); font-variant-numeric: tabular-nums; }
+.speeltuin .tbtns { display: flex; flex-wrap: wrap; gap: 6px; }
+.speeltuin .tbtns button { font: inherit; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line, rgba(0,0,0,.15)); background: none; cursor: pointer; }
+@media (max-width: 700px) { .speeltuin { top: auto; bottom: 76px; right: 8px; left: 8px; width: auto; max-height: 50vh; overflow: auto; } }

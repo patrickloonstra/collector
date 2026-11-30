@@ -752,7 +752,18 @@ function renderGrid() {
   // Ontdek (drijvende wand) of Raster
   const useWall = state.display === 'wall' && !overview && v.kind !== 'trash' && v.kind !== 'dups' && list.length >= WALL_MIN && !state.selected.size;
   $('#gridWrap').hidden = useWall; $('#wall').hidden = !useWall;
-  if (useWall) wallShow(list); else wallStop();
+  if (useWall) {
+    // Zoeken op de wand: 'filter' laat alleen de treffers over; 'magneet' trekt ze naar het midden en laat de rest vervaagd aan de rand;
+    // 'licht' laat alles liggen en dimt wat niet past.
+    let show = list; wall.match = null;
+    if (state.q && tune.search !== 'filter') {
+      const q = state.q; state.q = ''; const all = visibleItems(); state.q = q;
+      const hit = new Set(list.map(i => i.id)); wall.match = hit;
+      show = tune.search === 'magneet' ? [...list, ...all.filter(i => !hit.has(i.id))] : all;
+    }
+    $('#wall').dataset.search = tune.search;
+    wallShow(show);
+  } else wallStop();
   grid.querySelectorAll('.card').forEach((c, i) => { if (i < 36) c.style.setProperty('--i', i); });
   // Tabbladen onderin
   const mode = v.kind === 'collections' ? 'collections' : useWall ? 'wall' : 'library';
@@ -1831,7 +1842,7 @@ function ripple(id, o = {}) {
     const img = big || host.querySelector('img');
     if (img && o.arrive) img.animate([{ scale: 0.7, opacity: 0, filter: 'blur(10px)' }, { scale: 1.06, opacity: 1, filter: 'blur(0)', offset: 0.4 }, { scale: 0.97, offset: 0.65 }, { scale: 1.015, offset: 0.84 }, { scale: 1, opacity: 1, filter: 'blur(0)' }], { duration: 1100, easing: 'cubic-bezier(.2,.7,.2,1)' });
     else if (img) img.animate([{ scale: 1 }, { scale: 0.93, offset: 0.18 }, { scale: 1.05, offset: 0.48 }, { scale: 0.985, offset: 0.76 }, { scale: 1 }], { duration: 820, easing: 'ease-out' });
-    if (!big && host === hosts[0]) dropWave(r.left + cx, r.top + cy, new Set(hosts), o.arrive ? 1.7 : 1.3);
+    if (!big && host === hosts[0]) dropWave(r.left + cx, r.top + cy, new Set(hosts), (o.arrive ? 1.7 : 1.3) * tune.ripple);
   }
 }
 /** De golf loopt door naar de beelden eromheen: dichtbij deinen ze flink mee, verder weg later en steeds minder, zoals rond een druppel in water. */
@@ -2184,18 +2195,25 @@ const WALL_MIN = 6;
 const wall = { seq: 0, on: false, items: [], tiles: [], Wd: 0, Hd: 0, A: 0, gap: 0, base: 0, ox: 0, oy: 0, vx: 0, vy: 0, raf: 0, live: new Map(), drag: null, quiet: 0, over: false, speed: 0, settle: 0, pin: null, at: null };
 const mod = (a, n) => ((a % n) + n) % n;
 const wrapD = (d, n) => d - Math.round(d / n) * n;
-const WALL_FILL = 0.56; // hoeveel van het vlak bedekt is: de rest is lucht tussen de beelden
+// Instellingen van de wand. In de webversie met ?speeltuin kun je ze live aanpassen (zie `initSpeeltuin`).
+const TUNE_DEF = { fill: 0.56, spread: 0.58, drift: 0.3, bob: 3.5, ripple: 1, search: 'filter', scroll: 'geen' };
+const SPEEL = document.documentElement.dataset.demo !== undefined && new URLSearchParams(location.search).has('speeltuin');
+const tune = { ...TUNE_DEF };
+if (SPEEL) try { Object.assign(tune, JSON.parse(localStorage.getItem('collector-speeltuin') || '{}')); } catch (e) { /* geen opgeslagen instellingen */ }
 function hash01(s) { let x = 2166136261; for (const c of String(s)) { x ^= c.charCodeAt(0); x = Math.imul(x, 16777619); } return ((x >>> 0) % 10007) / 10007; }
 /** Maat van een tegel: elk beeld krijgt een eigen, vaste maat rond `unit`, met de eigen verhouding. */
 function wallDims(it, unit) {
-  const f = 0.74 + 0.58 * hash01(it.id), ar = visual(it) ? clamp(it.w ? it.h / it.w : 0.75, 0.5, 1.9) : 0.72;
+  const f = 1.03 + (hash01(it.id) - 0.5) * tune.spread, ar = visual(it) ? clamp(it.w ? it.h / it.w : 0.75, 0.5, 1.9) : 0.72;
   const area = (unit * f) ** 2 * 0.82, w = Math.round(Math.sqrt(area / ar));
   return { w, h: Math.round(w * ar) };
 }
 const wallGapFor = unit => Math.round((unit * 0.09 + 8) * state.gap * 1.6);
-const wallArea = (tiles, gap) => tiles.reduce((s, t) => s + (t.w + gap) * (t.h + gap), 0) / WALL_FILL;
-function wallLayout() {
+const wallArea = (tiles, gap) => tiles.reduce((s, t) => s + (t.w + gap) * (t.h + gap), 0) / tune.fill;
+function wallLayout(glide) {
   const el = $('#wall'), vw = el.clientWidth, vh = el.clientHeight; if (!vw) return;
+  // Met `glide` vliegen beelden die al in beeld waren van hun oude plek naar de nieuwe, in plaats van te verspringen.
+  const old = new Map();
+  if (glide && wall.tiles.length && !calm.matches) for (const t of wall.tiles) old.set(t.it.id, { n: t.n, x: vw / 2 + wrapD(t.px - wall.ox - vw / 2, wall.Wd), y: vh / 2 + wrapD(t.py - wall.oy - vh / 2, wall.Hd) });
   const base = Math.round(state.size * 1.2); wall.base = base;
   // Bij weinig beelden worden de tegels groter, zodat het vlak minstens het scherm vult en hetzelfde beeld niet steeds terugkomt.
   let unit = base, A = 0, Wd = 0, Hd = 0, gap = 0, dims = [];
@@ -2226,8 +2244,18 @@ function wallLayout() {
   wallRelax(160); wall.pin = null;
   for (const t of wall.tiles) { t.px = t.x; t.py = t.y; }
   wall.ox = wall.Wd / 2 - vw / 2; wall.oy = wall.Hd / 2 - vh / 2; // het midden van het vlak midden op het scherm
+  if (old.size) { for (const t of wall.tiles) { const o = old.get(t.it.id); if (o) { t.px = wall.ox + o.x; t.py = wall.oy + o.y; t.n = o.n; } } return; }
   for (const el2 of wall.live.values()) el2.remove();
   wall.live.clear();
+}
+/** Scrolleffect van de speeltuin: de wand ademt (krimpt even) of rekt mee als je snel sleept of scrolt. */
+function wallScrollFx(world) {
+  const vx = wall.ox - (wall.lox ?? wall.ox), vy = wall.oy - (wall.loy ?? wall.oy); wall.lox = wall.ox; wall.loy = wall.oy;
+  wall.vel = (wall.vel || 0) * 0.85 + Math.min(80, Math.hypot(vx, vy)) * 0.15; wall.vely = (wall.vely || 0) * 0.85 + clamp(vy, -80, 80) * 0.15;
+  let tf = '';
+  if (tune.scroll === 'adem' && !calm.matches) tf = 'scale(' + (1 - Math.min(0.09, wall.vel * 0.004)).toFixed(4) + ')';
+  else if (tune.scroll === 'rek' && !calm.matches) tf = 'skewY(' + clamp(-wall.vely * 0.12, -5, 5).toFixed(2) + 'deg)';
+  if (world._tf !== tf) { world.style.transform = tf; world._tf = tf; }
 }
 /** Duwt overlappende beelden uit elkaar, langs de korte kant van de overlap. Vastgezette beelden (`wall.pin`) blijven staan. */
 function wallRelax(iters) {
@@ -2348,10 +2376,11 @@ function wallFrame(now) {
   // beweging: uitrollen na slepen, en zacht drijven als je niets doet
   if (!wall.drag) { wall.ox += wall.vx; wall.oy += wall.vy; wall.vx *= 0.93; wall.vy *= 0.93; }
   const idle = performance.now() - wall.quiet > 900 && !wall.drag && !wall.over && !calm.matches && detailId == null && !ql.id && !km.open;
-  wall.speed += ((idle ? 0.3 : 0) - wall.speed) * 0.04;
+  wall.speed += ((idle ? tune.drift : 0) - wall.speed) * 0.04;
   wall.ox += wall.speed * 0.4; wall.oy += wall.speed;
   if (wall.settle > 0) { wallRelax(2); if (!--wall.settle) wall.pin = wall.near = null; }
-  const ease = calm.matches ? 1 : 0.11, bob = calm.matches ? 0 : 3.5, used = new Set(), world = $('#wallWorld');
+  const ease = calm.matches ? 1 : 0.11, bob = calm.matches ? 0 : tune.bob, used = new Set(), world = $('#wallWorld');
+  wallScrollFx(world);
   for (const t of wall.tiles) {
     const dx = wrapD(t.x - t.px, Wd), dy = wrapD(t.y - t.py, Hd);
     t.px += Math.abs(dx) < 0.3 ? dx : dx * ease; t.py += Math.abs(dy) < 0.3 ? dy : dy * ease;
@@ -2360,6 +2389,7 @@ function wallFrame(now) {
       const key = t.n + '|' + (i + t.kx) + '|' + (j + t.ky); used.add(key);
       let node = wall.live.get(key);
       if (!node) { node = wallTile(t); wall.live.set(key, node); world.append(node); }
+      const dim = !!(wall.match && !wall.match.has(t.it.id)); if (node._dim !== dim) { node.classList.toggle('dim', dim); node._dim = dim; }
       if (node._w !== t.w || node._h !== t.h) { node.style.width = t.w + 'px'; node.style.height = t.h + 'px'; node._w = t.w; node._h = t.h; }
       node.style.transform = 'translate3d(' + (bx + i * Wd).toFixed(1) + 'px,' + (by + j * Hd).toFixed(1) + 'px,0)';
     }
@@ -2374,8 +2404,8 @@ function wallShow(list) {
     const now = new Map(list.map(it => [it.id, it])), have = new Set(wall.tiles.map(t => t.it.id));
     const added = list.filter(it => !have.has(it.id)), removed = wall.tiles.filter(t => !now.has(t.it.id));
     const sameOrder = !added.length && !removed.length && wall.items.length === list.length && wall.items.every((it, i) => it.id === list[i].id);
-    if (!added.length && !removed.length && !sameOrder) { wall.items = list; wallLayout(); } // andere volgorde (herontdekken, willekeurig): opnieuw leggen
-    else if (added.length + removed.length > Math.max(12, wall.tiles.length * 0.25)) { wall.items = list; wallLayout(); } // een ander filter
+    if (!added.length && !removed.length && !sameOrder) { wall.items = list; wallLayout(true); } // andere volgorde (herontdekken, willekeurig, zoeken als magneet): opnieuw leggen
+    else if (added.length + removed.length > Math.max(12, wall.tiles.length * 0.25)) { wall.items = list; wallLayout(true); } // een ander filter
     else {
       for (const t of wall.tiles) if (now.has(t.it.id)) t.it = now.get(t.it.id);
       if (removed.length) wallDrop(removed);
@@ -2888,6 +2918,42 @@ function landInSpace(items, at) {
 }
 
 // ---------- Start ----------
+// ---------- Speeltuin (alleen in de webversie met ?speeltuin): lay-out en stijl live uitproberen ----------
+function initSpeeltuin() {
+  const save = () => { try { localStorage.setItem('collector-speeltuin', JSON.stringify(tune)); } catch (e) { /* privémodus */ } };
+  const relayout = debounce(() => { if (wall.on) wallLayout(true); }, 120);
+  const out = {};
+  const slider = (key, label, min, max, step, fmt, after) => {
+    const val = h('span', { class: 'tv', text: fmt(tune[key]) });
+    const inp = h('input', { type: 'range', min, max, step, value: tune[key], 'aria-label': label });
+    inp.oninput = () => { tune[key] = +inp.value; val.textContent = fmt(tune[key]); save(); if (after) after(); };
+    out[key] = () => { inp.value = tune[key]; val.textContent = fmt(tune[key]); };
+    return h('label', { class: 'trow' }, h('span', { class: 'tl', text: label }), val, inp);
+  };
+  const choice = (key, label, opts, after) => {
+    const sel = h('select', { 'aria-label': label }, ...opts.map(([v, t]) => h('option', { value: v, text: t })));
+    sel.value = tune[key]; sel.onchange = () => { tune[key] = sel.value; save(); if (after) after(); };
+    out[key] = () => { sel.value = tune[key]; };
+    return h('label', { class: 'trow keus' }, h('span', { class: 'tl', text: label }), sel);
+  };
+  const pct = v => Math.round(v * 100) + '%', num = v => (+v).toFixed(1).replace('.', ',');
+  const center = () => { const r = $('#wall').getBoundingClientRect(), el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return el && el.closest('.wtile'); };
+  const body = h('div', { class: 'tbody' },
+    slider('fill', 'Bedekt', 0.3, 0.8, 0.01, pct, relayout),
+    slider('spread', 'Maatverschil', 0, 1.2, 0.02, pct, relayout),
+    slider('drift', 'Drijven', 0, 1.2, 0.02, num),
+    slider('bob', 'Deinen', 0, 12, 0.5, num),
+    slider('ripple', 'Rimpeling', 0.3, 3, 0.05, num),
+    choice('search', 'Zoeken', [['filter', 'Alleen treffers'], ['magneet', 'Magneet: treffers naar het midden'], ['licht', 'Licht: de rest dimt']], () => renderGrid()),
+    choice('scroll', 'Scrollen', [['geen', 'Geen effect'], ['adem', 'Ademen bij snel scrollen'], ['rek', 'Meerekken bij snel scrollen']]),
+    h('div', { class: 'tbtns' },
+      h('button', { type: 'button', onclick: () => { const t = center(); if (t) ripple(t.dataset.id, { arrive: true }); } }, 'Probeer rimpeling'),
+      h('button', { type: 'button', onclick: () => { Object.assign(tune, TUNE_DEF); save(); Object.values(out).forEach(f => f()); renderGrid(); relayout(); } }, 'Standaard'),
+      h('button', { type: 'button', onclick: async () => { const txt = 'Collector speeltuin: ' + JSON.stringify(tune); try { await navigator.clipboard.writeText(txt); toast('Instellingen gekopieerd'); } catch (e) { dialog({ title: 'Instellingen', value: txt, ok: 'Sluiten' }); } } }, 'Kopieer')));
+  const box = h('aside', { class: 'speeltuin', 'aria-label': 'Speeltuin' },
+    h('button', { type: 'button', class: 'thead', 'aria-expanded': 'true', onclick: e => { const open = box.classList.toggle('dicht'); e.currentTarget.setAttribute('aria-expanded', open ? 'false' : 'true'); } }, 'Speeltuin'), body);
+  document.body.append(box);
+}
 async function start() {
   try { await DB.open(); }
   catch (e) {
@@ -2921,6 +2987,7 @@ async function start() {
   await handleCapture();
   splash.then(() => { if (first) openOnboarding(); });
   if (DEMO && !state.items.length) loadDemo();
+  if (SPEEL) initSpeeltuin();
   if (meta.ai) aiEnable();
 }
 start();

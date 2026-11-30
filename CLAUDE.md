@@ -82,6 +82,7 @@ De landingspagina met demo staat op `dev.patrickloonstra.nl/collector` (repo `pa
 
 - Bouwen: `python3 docs/maak-voorbeelden.py <map>` en dan `node site/bouw.js <doelmap> <map>`. Zet de inhoud van de doelmap in `collector/` van de dev-repo en push daar naar `main`.
 - De demo is de echte interface uit `ui/` met `data-demo` (eigen voorbeeldbeelden, geen AI-model).
+- Speeltuin: `demo/?speeltuin` toont een paneel om de wand live af te stellen (`tune`, `TUNE_DEF`, `initSpeeltuin`): bedekt, maatverschil, drijven, deinen, rimpeling, zoekeffect (alleen treffers, magneet, licht) en scrolleffect (ademen, meerekken). Bewaard in de browser; "Kopieer" geeft de waarden. De app zelf gebruikt `TUNE_DEF`: neem gekozen waarden daar over.
 - "Wat is er nieuw" wordt gemaakt uit `WIJZIGINGEN.md`. Bouw en publiceer de website dus opnieuw na elke release.
 - `site/nieuws.json` is de lijst met meldingen die de app toont (aanbieding, nieuws). Leeg is `[]`.
 - Prijs: € 9 eenmalig, 7 dagen proberen. De app dwingt de proefperiode nog niet af.
