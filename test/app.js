@@ -36,7 +36,7 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   await p.click('#obNext'); ok(await p.$$eval('.ob-key', e => e.length) === 3, 'uitleg: drie toetsen'); await p.click('#obNext'); await p.click('#obNext');
   ok(await p.$eval('#onboard', e => e.hidden), 'uitleg sluiten');
   await p.waitForSelector('.empty h2');
-  await p.click('#mode >> text=Raster');
+  await p.click('#mode >> text=Timeline');
   // 1. bestandskiezer
   await p.setInputFiles('#file', imgs.slice(0, 3));
   await p.waitForFunction(() => document.querySelectorAll('.card').length === 3, null, { timeout: 30000 }).catch(() => {});

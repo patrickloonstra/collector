@@ -59,7 +59,7 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   });
   const lay0 = await indeling();
   ok(await p.$eval('#gridWrap', e => e.hidden) && vol.bedekt > 0.3 && vol.leeg === 0 && lay0.overlap < 0.02 && vol.links >= vol.soorten * 0.6 && vol.soorten === imgs.length, 'met ' + imgs.length + ' beelden opent Ontdek: losse beelden verspreid over het hele scherm (' + Math.round(vol.bedekt * 100) + '% bedekt, ' + vol.leeg + ' lege vlakken, overlap ' + lay0.overlap.toFixed(3) + ', ' + vol.links + ' verschillende linkerkanten bij ' + vol.soorten + ' beelden, alle ' + vol.soorten + ' beelden doen mee)');
-  ok((await p.getAttribute('#mode button[data-mode="wall"]', 'aria-pressed')) === 'true', 'onderin staat Ontdek aan');
+  ok((await p.getAttribute('#mode button[data-mode="wall"]', 'aria-pressed')) === 'true', 'onderin staat Canvas aan');
   { // het nieuwste beeld (het laatst toegevoegde) ligt in het midden, het oudste verder naar buiten
     const titel = f => path.basename(f).replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ');
     const m = await p.evaluate(([nieuw, oud]) => {
@@ -129,14 +129,25 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   const c1 = +(await p.textContent('#nav .colrow:has-text("Najaar") .count'));
   ok(Math.abs(c1 - c0) === 1, 'klik op een collectie in het menu zet het beeld erin (of haalt het eruit): ' + c0 + ' → ' + c1);
   // Raster en terug, zoomen, sorteren
-  await p.click('#mode >> text=Raster'); await p.waitForSelector('.card');
-  ok(await p.$$eval('.card', e => e.length) === imgs.length && await p.$eval('#wall', e => e.hidden), 'Raster toont dezelfde beelden als lijst');
+  await p.click('#mode >> text=Timeline'); await p.waitForSelector('.card');
+  ok(await p.$$eval('.card', e => e.length) === imgs.length && await p.$eval('#wall', e => e.hidden), 'Timeline toont dezelfde beelden als lijst');
+  { // het moment staat erboven (Vandaag) en blijft bovenaan plakken tijdens het scrollen
+    const grp = await p.$eval('#grid .grp strong', e => e.textContent).catch(() => '');
+    const maat = await p.$eval('#size', e => { const v = e.value; e.value = 420; e.dispatchEvent(new Event('input', { bubbles: true })); return v; }); await p.waitForTimeout(300); // grote beelden, zodat er te scrollen valt
+    await p.$eval('#gridWrap', w => { w.scrollTop = w.scrollHeight; w.dispatchEvent(new Event('scroll')); }); await p.waitForTimeout(250);
+    const plak = await p.evaluate(() => { const w = document.querySelector('#gridWrap'), g = document.querySelector('#grid .grp'); return g && getComputedStyle(g).position === 'sticky' && Math.abs(g.getBoundingClientRect().top - w.getBoundingClientRect().top) < 2 && g.classList.contains('vast') && document.elementFromPoint(g.getBoundingClientRect().left + 40, w.getBoundingClientRect().top + 3).closest('.grp') === g; });
+    await shot('timeline-plakt'); await p.$eval('#gridWrap', w => { w.scrollTop = 0; });
+    await p.$eval('#size', (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, maat); await p.waitForTimeout(200);
+    ok(grp === 'Vandaag' && plak, 'Timeline toont wanneer beelden zijn toegevoegd ("' + grp + '") en dat blijft bovenaan staan als je scrolt');
+    ok(await p.$eval('#size', e => getComputedStyle(e).appearance === 'none' && getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)'), 'het zoomschuifje is een dunne lijn met een wit bolletje (eigen vorm, geen standaard balk)');
+    ok(await p.evaluate(() => getComputedStyle(document.body).fontFamily.startsWith('"Funnel Display"')) && await p.evaluate(() => document.fonts.check('16px "Funnel Display"')), 'de letter is Funnel Display');
+  }
   await p.hover('.card >> nth=1'); await p.keyboard.press('c'); await p.waitForTimeout(700);
   ok((await p.textContent('.bak-count')) === '1', 'C werkt ook in het raster');
   await p.keyboard.press('c'); await p.waitForTimeout(300); ok(await p.$eval('#bak', e => e.hidden), 'nogmaals C haalt het beeld weer uit de verzameling');
   await p.keyboard.press('Control+a'); await p.waitForTimeout(300);
   ok((await p.textContent('#selbar strong')) === imgs.length + ' geselecteerd', '⌘A selecteert alles'); await p.keyboard.press('Escape'); await p.waitForTimeout(200);
-  await p.click('#mode >> text=Ontdek'); await p.waitForSelector('.wtile');
+  await p.click('#mode >> text=Canvas'); await p.waitForSelector('.wtile');
   const tw0 = await p.$eval('.wtile', e => e.offsetWidth); await p.keyboard.press('+'); await p.waitForTimeout(250);
   for (let i = 0; i < 5; i++) await p.keyboard.press('+'); await p.waitForTimeout(250);
   ok(await p.$eval('.wtile', e => e.offsetWidth) >= tw0, 'zoomen met + werkt op de wand');
@@ -158,7 +169,7 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   ok(+(await p.textContent('#nav .nav-item:has-text("Prullenbak") .count')) === t0 + 2, 'R op het beeld onder de muis gooit dat weg');
   await p.click('#nav >> text=Prullenbak'); await p.waitForSelector('.card'); await p.click('.card >> nth=0'); await p.click('.card >> nth=1'); await p.click('#selbar >> text=Terugzetten'); await p.waitForTimeout(400);
   ok(+(await p.textContent('#nav .nav-item:has-text("Prullenbak") .count')) === t0, 'en uit de prullenbak haal je ze gewoon terug');
-  await p.click('#nav >> text=Alles'); await p.click('#mode >> text=Ontdek'); await p.waitForSelector('.wtile'); await p.waitForTimeout(300);
+  await p.click('#nav >> text=Alles'); await p.click('#mode >> text=Canvas'); await p.waitForSelector('.wtile'); await p.waitForTimeout(300);
   // Een nieuw beeld via de plus-knop komt midden in beeld als een rimpeling te liggen
   const nieuw = Buffer.from((await p.evaluate(() => { // een echt nieuw beeld: geel met een rode streep
     const c = document.createElement('canvas'); c.width = 900; c.height = 700; const x = c.getContext('2d');
@@ -204,7 +215,7 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
     const naar = dichtbij.map(o => { const m = na.rs.filter(x => x.id === o.id).map(x => Math.hypot(x.x - gx, x.y - gy)); return m.length ? o.d - Math.min(...m) : 0; });
     ok(Math.max(...naar) > 15 && na.overlap < 0.03, 'na weggooien schuiven de buren naar het gat (' + naar.map(Math.round).join(', ') + ' px dichterbij) zonder te overlappen');
     await p.click('#nav >> text=Prullenbak'); await p.waitForSelector('.card'); await p.click('.card >> nth=0'); await p.click('#selbar >> text=Terugzetten'); await p.waitForTimeout(300);
-    await p.click('#nav >> text=Alles'); await p.click('#mode >> text=Ontdek'); await p.waitForSelector('.wtile'); await p.waitForTimeout(300);
+    await p.click('#nav >> text=Alles'); await p.click('#mode >> text=Canvas'); await p.waitForSelector('.wtile'); await p.waitForTimeout(300);
     ok(+(await p.textContent('#nav .nav-item:has-text("Prullenbak") .count')) === t1, 'en het weggegooide beeld komt gewoon terug');
   }
   ok(await p.$$eval('#nav .auto-dot', e => e.length) === 0, 'tags zijn ingeklapt');
@@ -229,7 +240,7 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   await p.click('#filters >> text=Dubbele opruimen'); await p.click('#dlg .row button:has-text("Opruimen")'); await p.waitForTimeout(600);
   ok(+(await p.textContent('#nav .nav-item:has-text("Prullenbak") .count')) === tr0 + 1 && await nAll() === n0 && await p.$$eval('#nav .nav-item:has-text("Dubbele")', e => e.length) === 0, 'opruimen zet het kleinere beeld in de prullenbak en de melding verdwijnt');
   await p.click('[aria-label="Kleurfilter wissen"]'); await p.waitForTimeout(200);
-  await p.click('#mode >> text=Ontdek'); await p.waitForSelector('.wtile'); await p.waitForTimeout(300); await opBeeld();
+  await p.click('#mode >> text=Canvas'); await p.waitForSelector('.wtile'); await p.waitForTimeout(300); await opBeeld();
   await p.keyboard.press('l'); await p.waitForTimeout(250);
   if (!await p.$$eval('.wtile .ripple i', e => e.length)) { await p.keyboard.press('l'); await p.waitForTimeout(250); } // het beeld was al een favoriet
   ok(await p.$$eval('.wtile .ripple i', e => e.length) >= 3, 'een like geeft een rimpeling over het beeld');
@@ -246,7 +257,7 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   ok((await p.textContent('#filters')).includes('1 item') && (await p.textContent('#filters .chip')).includes('Typografie'), 'kiezen van een soort filtert de beelden en toont wat er gekozen is');
   await p.click('[aria-label="Soort wissen"]'); await p.waitForTimeout(300);
   // Snelle weergave: inzoomen met het wiel, plus en min, slepen en terug
-  await p.click('#mode >> text=Ontdek'); await p.waitForSelector('.wtile'); await p.waitForTimeout(300);
+  await p.click('#mode >> text=Canvas'); await p.waitForSelector('.wtile'); await p.waitForTimeout(300);
   { const at = await p.evaluate(() => { for (const t of document.querySelectorAll('.wtile')) { const r = t.getBoundingClientRect(); if (r.left > 300 && r.top > 120 && r.bottom < innerHeight - 140 && r.right < innerWidth - 20) return [r.left + r.width / 2, r.top + r.height / 2]; } const r = document.querySelector('.wtile').getBoundingClientRect(); return [Math.max(320, r.left + 40), Math.max(200, Math.min(innerHeight - 200, r.top + 40))]; });
     await p.mouse.move(at[0] - 30, at[1] - 30); await p.mouse.move(at[0], at[1], { steps: 3 }); }
   await p.waitForTimeout(200); await p.keyboard.press(' '); await p.waitForSelector('#ql .ql-zoom');

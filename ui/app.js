@@ -704,7 +704,7 @@ const colCard = c => { const its = colItems(c.id); return stackCard(c.name, nIte
 function viewToggle(c, cur) {
   const go = kind => { if (kind === cur) return; c.view = kind === 'space' ? 'canvas' : 'grid'; DB.put('cols', c); setView({ kind, id: c.id }); };
   return h('div', { class: 'vt', role: 'group', 'aria-label': 'Weergave van de collectie' },
-    h('button', { type: 'button', 'aria-pressed': cur === 'col' ? 'true' : 'false', onclick: () => go('col') }, 'Raster'),
+    h('button', { type: 'button', 'aria-pressed': cur === 'col' ? 'true' : 'false', onclick: () => go('col') }, 'Timeline'),
     h('button', { type: 'button', 'aria-pressed': cur === 'space' ? 'true' : 'false', onclick: () => go('space') }, 'Canvas'));
 }
 async function deleteCol(col) {
@@ -732,7 +732,7 @@ function renderGrid() {
   if ((state.sort === 'new' || state.sort === 'old') && !state.color && !state.q && !overview) for (const it of list) { const k = dayOf(it); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(it.id); }
   let day = null;
   for (const it of list) {
-    if (byDay.size > 1 && dayOf(it) !== day) {
+    if (byDay.size && dayOf(it) !== day) {
       day = dayOf(it); const ids = byDay.get(day);
       grid.append(h('div', { class: 'grp' }, h('strong', { text: dayLabel(it.created) }), h('span', { text: nItems(ids.length) }),
         v.kind !== 'trash' && h('button', { type: 'button', class: 'btn-text', onclick: () => { const all = ids.every(i => state.selected.has(i)); ids.forEach(i => all ? state.selected.delete(i) : state.selected.add(i)); renderGrid(); } }, ids.every(i => state.selected.has(i)) ? 'Deselecteer' : 'Selecteer')));
@@ -1701,7 +1701,7 @@ async function exportSpace() {
     if (n.kind === 'note') {
       const hh = nodeH(n);
       x.fillStyle = '#fff3b0'; x.fillRect(n.x, n.y, n.w, hh);
-      x.fillStyle = '#2b2613'; x.font = '500 16px "Instrument Sans", system-ui, sans-serif'; x.textBaseline = 'top';
+      x.fillStyle = '#2b2613'; x.font = '500 16px "Funnel Display", system-ui, sans-serif'; x.textBaseline = 'top';
       let yy = n.y + 14;
       for (const para of (n.text || '').split('\n')) {
         let line = '';
@@ -1721,7 +1721,7 @@ async function exportSpace() {
     if (!drawn) {
       x.fillStyle = '#ffffff'; x.fillRect(n.x, n.y, n.w, n.h);
       x.strokeStyle = '#c4bdae'; x.strokeRect(n.x + .5, n.y + .5, n.w - 1, n.h - 1);
-      x.fillStyle = '#17140f'; x.font = '700 18px "Bricolage Grotesque", system-ui, sans-serif'; x.textBaseline = 'top';
+      x.fillStyle = '#17140f'; x.font = '700 18px "Funnel Display", system-ui, sans-serif'; x.textBaseline = 'top';
       x.fillText(it.type === 'note' ? (it.text || '').slice(0, 40) : domainOf(it.url || it.source || '') || 'Link', n.x + 14, n.y + 14, n.w - 28);
     }
   }
@@ -1897,7 +1897,7 @@ async function toggleLike(id) {
 const SHARE_INK = '#062b1e', SHARE_CARD = '#fffdf9', SHARE_BACK = '#efe8dc';
 const C_MARK = 'M706 352 C716 318 694 286 660 272 C610 250 548 248 486 264 C352 300 264 420 274 556 C284 692 392 782 528 780 C630 778 716 728 766 648 C778 628 752 606 734 624 C688 680 626 712 552 712 C452 712 380 644 372 546 C364 440 420 352 508 332 C558 320 600 334 626 366 C644 390 672 402 692 390 C702 384 704 366 706 352 Z';
 const loadImg = src => new Promise(res => { if (!src) return res(null); const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
-const shareSerif = px => '400 ' + px + 'px ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Georgia, serif';
+const shareSerif = px => '400 ' + px + 'px "Funnel Display", system-ui, sans-serif'; // de naam is gebleven; sinds 0.1.16 één letter voor alles
 const shareSans = px => '400 ' + px + 'px ' + getComputedStyle(document.body).fontFamily;
 const shareItems = col => colItems(col.id).filter(i => i.type === 'image');
 const shareMeta = n => (n === 1 ? '1 beeld' : n + ' beelden') + ' · ' + new Date().toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -2110,7 +2110,7 @@ function kmItems(q) {
   add('Herontdek', 'Actie · H', rediscover);
   add(AI.on ? 'AI-zoeken uitzetten' : 'AI-zoeken aanzetten', 'Actie', () => AI.on ? aiDisable() : aiAsk());
   add('Bewaren vanuit je browser', 'Actie', openCaptureHelp);
-  for (const [label, kind] of [['Ontdek', 'wall'], ['Alles', 'all'], ['Inbox', 'unsorted'], ['Favorieten', 'liked'], ['Bladwijzers', 'bookmarks'], ['Prullenbak', 'trash'], ['Collecties', 'collections']]) add(label, 'Ga naar', () => { if (kind === 'wall') { state.display = 'wall'; return setView({ kind: 'all' }); } setView({ kind }); });
+  for (const [label, kind] of [['Canvas', 'wall'], ['Timeline', 'timeline'], ['Alles', 'all'], ['Inbox', 'unsorted'], ['Favorieten', 'liked'], ['Bladwijzers', 'bookmarks'], ['Prullenbak', 'trash'], ['Collections', 'collections']]) add(label, 'Ga naar', () => { if (kind === 'wall' || kind === 'timeline') { state.display = kind === 'wall' ? 'wall' : 'grid'; return setView({ kind: 'all' }); } setView({ kind }); });
   for (const c of libCols()) add(c.name, 'Collectie', () => setView(colView(c)));
   for (const c of ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#00acc1', '#1e88e5', '#8e24aa', '#ec407a', '#795548', '#111111', '#9e9e9e', '#ffffff']) add('Kleur: ' + colorName(rgbOf(c)), 'Zoek op kleur', () => setColor(c));
   add('Volledig scherm', 'Actie · F', toggleFullscreen);
@@ -2578,6 +2578,9 @@ function waveTick() {
 }
 function initWave() {
   const wrap = $('#gridWrap');
+  // Timeline: het kopje dat bovenaan plakt krijgt een dunne lijn eronder
+  const stuck = () => { const top = wrap.getBoundingClientRect().top; for (const g of wrap.querySelectorAll('.grp')) g.classList.toggle('vast', wrap.scrollTop > 0 && Math.abs(g.getBoundingClientRect().top - top) < 1.5); };
+  wrap.addEventListener('scroll', stuck, { passive: true });
   wrap.addEventListener('scroll', () => {
     const d = wrap.scrollTop - wave.last; wave.last = wrap.scrollTop;
     if (wave.still.matches) return;

@@ -20,7 +20,7 @@ const font = f => fs.readFileSync(path.join(__dirname, '..', 'ui', 'assets', 'fo
   const { marks, INK } = krabbels({ W, H, seed0: 77, step: 40, quiet: (x, y) => Math.hypot((x - W / 2) / 420, (y - H / 2) / 190) < 1 });
   const icon = fs.readFileSync(path.join(__dirname, '..', 'build', 'icon.png')).toString('base64');
   const kop = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
-  await kop.setContent(`<style>@font-face{font-family:IS;font-weight:600;src:url(data:font/woff2;base64,${font('instrument-sans-latin-600-normal.woff2')})}@font-face{font-family:IS;font-weight:400;src:url(data:font/woff2;base64,${font('instrument-sans-latin-400-normal.woff2')})}
+  await kop.setContent(`<style>@font-face{font-family:IS;font-weight:300 800;src:url(data:font/woff2;base64,${font('funnel-display-latin-wght-normal.woff2')})}
     body{margin:0;position:relative;width:${W}px;height:${H}px;background:#fbfaf6;font-family:IS,sans-serif;color:${INK}}svg{position:absolute;inset:0}
     .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
     img{width:150px;height:150px;filter:drop-shadow(0 10px 24px rgba(6,43,30,.16))}h1{font:600 76px/1 IS;letter-spacing:-.035em;margin:6px 0 0}p{font:400 27px/1.3 IS;margin:8px 0 0;opacity:.78}</style>

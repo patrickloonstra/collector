@@ -9,7 +9,7 @@ Mac-app (Electron) voor beeldreferenties. De gebruiker is ontwerper, geen ontwik
 - **Afgeleide data hoort niet in de bibliotheekmap** maar in de cache (miniaturen, AI-vingerafdrukken). Een netwerkschijf mag traag of weg zijn.
 - **De motor luistert alleen op 127.0.0.1** en weigert verzoeken van andere websites (Origin-controle plus de kop `X-Collector`).
 - **Geen bouwstap voor de interface.** `ui/` is gewone HTML, CSS en JavaScript. `ui/app.js` kiest zelf de opslag: `HttpDB` in de app, `IdbDB` in een losse browser.
-- **Vormgeving:** Atlas (atlasformac.com) is de basis. Rustig, bijna kleurloos, beelden in rijen, zwevende balk onderin.
+- **Vormgeving:** Atlas (atlasformac.com) is de basis. Rustig, bijna kleurloos, zwevende balk onderin. Onderin drie weergaven met Engelse namen: **Canvas** (de drijvende wand, `wall`), **Timeline** (het raster, per dag met een kopje dat bovenaan blijft plakken) en **Collections**.
 
 ## Testen
 
@@ -23,7 +23,7 @@ Mac-app (Electron) voor beeldreferenties. De gebruiker is ontwerper, geen ontwik
 
 ## Vorm
 
-- De app opent in **Ontdek** (een eindeloze, drijvende wand, `wall*` in `ui/app.js`), niet in een lijst. Raster is de tweede keuze. De wand heeft geen kolommen: beelden liggen vrij verspreid op een vlak dat zich herhaalt, elk in een eigen maat (`wallDims`). `wallRelax` duwt overlappende beelden uit elkaar; na invoegen of weghalen alleen in de buurt (`wall.near`). De volgorde loopt van het midden naar buiten: bij Nieuwste eerst ligt het nieuwste beeld midden op het scherm.
+- De app opent in **Canvas** (in de code nog `wall`/Ontdek: een eindeloze, drijvende wand, `wall*` in `ui/app.js`), niet in een lijst. Timeline (het raster) is de tweede keuze. De wand heeft geen kolommen: beelden liggen vrij verspreid op een vlak dat zich herhaalt, elk in een eigen maat (`wallDims`). `wallRelax` duwt overlappende beelden uit elkaar; na invoegen of weghalen alleen in de buurt (`wall.near`). De volgorde loopt van het midden naar buiten: bij Nieuwste eerst ligt het nieuwste beeld midden op het scherm.
 - Sneltoetsen op het beeld onder de muis (of het geopende beeld): L love, C collect (naar de verzamelbak linksonder, `bak*`), X weggooien naar de prullenbak (het beeld krimpt weg en de rest schuift op, `shrinkAway`, `wallRemove`), spatie voorbeeld. Verder F volledig scherm, H herontdekken, ⌘K snelmenu.
 - Geen kleurbolletjes in de zijbalk; zoeken op kleur zit in het snelmenu.
 - Tijdfilter in de zijbalk onder "Wanneer" (`state.when`, `WHEN`, `inWhen`): afgelopen week, maand of jaar, aan en uit met één klik; werkt samen met de andere filters.
@@ -60,7 +60,7 @@ De gebruiker is ontwerper en herkent standaardoplossingen meteen. Vermijd in de 
 - genummerde bolletjes, nepvensters met drie stippen, knoppen die bij aanwijzen omhoog zweven, schaduwen en glas waar een lijn volstaat;
 - korte slagzinnen in twee delen ("Een gewone map. Meer niet.") en koppen die iets beloven in plaats van benoemen.
 
-Schrijf koppen als gewone zinnen of gewone namen. De app gebruikt één lettertype (Instrument Sans), met alleen in de begroeting op het openingsscherm een schreefletter. De website volgt op verzoek van de gebruiker de stijl van hey.pi.ai: crème achtergrond (`#FAF3EA`), bijna zwarte tekst, donkergroen, grote rustige koppen in normale dikte, ronde donkere knoppen, en één letter voor alles (Fraunces, vrij te gebruiken; Pi zelf gebruikt het betaalde Grenette Pro).
+Schrijf koppen als gewone zinnen of gewone namen. App én website gebruiken één lettertype voor alles: **Funnel Display** (variabel, 300 tot 800, vrij te gebruiken; `ui/assets/fonts/` en `site/fonts/`). Ook de begroeting, de polaroid en het verhaal. Schuifjes zijn een dunne lijn met een wit bolletje met een even dikke rand. De website volgt op verzoek van de gebruiker de stijl van hey.pi.ai: crème achtergrond (`#FAF3EA`), bijna zwarte tekst, donkergroen, grote rustige koppen in normale dikte, ronde donkere knoppen, en één letter voor alles (Funnel Display, net als de app).
 
 ## Valkuilen die al eens misgingen
 
