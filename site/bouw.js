@@ -31,7 +31,8 @@ cp(path.join(root, 'ui', 'assets', 'icon.svg'), path.join(out, 'assets', 'icon.s
 cp(path.join(root, 'ui', 'assets', 'krabbels.svg'), path.join(out, 'assets', 'krabbels.svg'));
 cp(path.join(__dirname, 'fonts'), path.join(out, 'fonts'));
 cp(path.join(root, 'docs', 'kop.png'), path.join(out, 'media', 'kop.png'));
-cp(path.join(root, 'docs', 'collector.gif'), path.join(out, 'media', 'collector.gif'));
+cp(path.join(root, 'docs', 'collector.mp4'), path.join(out, 'media', 'collector.mp4'));
+cp(path.join(root, 'docs', 'collector.jpg'), path.join(out, 'media', 'collector.jpg'));
 fs.writeFileSync(path.join(out, '.htaccess'), '# Nog niet vindbaar voor zoekmachines zolang dit op het dev-adres staat.\n<IfModule mod_headers.c>\n  Header set X-Robots-Tag "noindex, nofollow, noimageindex, noarchive"\n  <FilesMatch "\\.(html|js|css|json)$">\n    Header set Cache-Control "no-cache"\n  </FilesMatch>\n</IfModule>\n');
 
 // demo: de echte interface, zonder het AI-model, met eigen voorbeeldbeelden

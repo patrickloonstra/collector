@@ -7,7 +7,7 @@ Twee dingen staan voorop:
 - **Je bestanden blijven van jou.** Alles staat als gewone bestanden in een map die jij kiest, op je Mac of op een netwerkschijf. Geen account, geen cloud.
 - **Verzamelen moet licht voelen.** Eén toets om iets te bewaren, één toets om iets te waarderen, en ordenen doe je pas als je er zin in hebt.
 
-<p align="center"><img src="docs/collector.gif" alt="De ontdekwand van Collector: beelden drijven voorbij, een beeld krijgt een hartje en drie beelden vliegen naar de waaier linksonder." width="840"></p>
+<p align="center"><img src="docs/collector.gif" alt="Collector: beelden drijven voorbij, een beeld wordt erin gesleept, krijgt een hartje, wordt verzameld, weggegooid en teruggezet; daarna Timeline en Collections." width="720"></p>
 
 ## Wat je ermee doet
 

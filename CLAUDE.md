@@ -48,7 +48,7 @@ Mac-app (Electron) voor beeldreferenties. De gebruiker is ontwerper, geen ontwik
 
 - Icoon: een handgeschreven C in heel donkergroen (`#062b1e`) op wit, `build/icon.svg`. Krabbelpatroon in dezelfde kleur: `build/krabbels.js`.
 - `node build/dmg-background.js` tekent de achtergrond van het installatievenster opnieuw.
-- `python3 docs/maak-voorbeelden.py <map>` en daarna `node docs/maak-media.js <map>` maken de kop en de bewegende schermopname voor de README opnieuw. Doe dat na een zichtbare wijziging aan de vorm. Gebruik in de openbare repo alleen eigen voorbeeldbeelden, nooit werk van anderen.
+- `python3 docs/maak-voorbeelden.py <map>` en daarna `node docs/maak-media.js <map>` (kop) en `node docs/maak-screencast.js <map>` (schermopname voor website en README) maken de beelden opnieuw. `maak-media.js` maakt ook een oudere gif; draai `maak-screencast.js` daarna, zodat de README de nieuwe gif heeft. Doe dat na een zichtbare wijziging aan de vorm. Gebruik in de openbare repo alleen eigen voorbeeldbeelden, nooit werk van anderen.
 
 ## Wat we niet doen in de vormgeving
 
@@ -82,7 +82,8 @@ De landingspagina met demo staat op `dev.patrickloonstra.nl/collector` (repo `pa
 
 - Bouwen: `python3 docs/maak-voorbeelden.py <map>` en dan `node site/bouw.js <doelmap> <map>`. Zet de inhoud van de doelmap in `collector/` van de dev-repo en push daar naar `main`.
 - De kop van de landingspagina is een collectie die je doorscrolt (`site/kop.js`, `.kop` in `site/site.css`): de voorbeeldbeelden van de demo liggen vrij verspreid zoals op het canvas, scrollen schuift erdoorheen terwijl de naam Collector in het midden blijft staan, slepen kan met de muis, en zonder iets te doen drijft het. Beelden achter de tekst en het menu worden bijna doorzichtig.
-- De demo is de echte interface uit `ui/` met `data-demo` (eigen voorbeeldbeelden, geen AI-model).
+- Op de landingspagina staat geen interactieve demo maar een schermopname van de huidige versie (`docs/collector.mp4`, poster `docs/collector.jpg`). Maak die opnieuw met `node docs/maak-screencast.js <map met voorbeeldbeelden>` na elke zichtbare wijziging; het script neemt de echte app op met een getekende muis, onderschriften en de ingedrukte toets, en maakt ook `docs/collector.gif` voor de README.
+- De demo (`demo/`) bestaat nog: de echte interface uit `ui/` met `data-demo` (eigen voorbeeldbeelden, geen AI-model). Hij wordt gebruikt voor de speeltuin en levert de beelden voor de kop, maar staat niet meer op de pagina.
 - Speeltuin: `demo/?speeltuin` toont een paneel om de wand live af te stellen (`tune`, `TUNE_DEF`, `initSpeeltuin`): bedekt, maatverschil, drijven, deinen, rimpeling, zoekeffect (alleen treffers, magneet, licht) en scrolleffect (ademen, meerekken). Bewaard in de browser; "Kopieer" geeft de waarden. De app zelf gebruikt `TUNE_DEF`: neem gekozen waarden daar over.
 - "Wat is er nieuw" wordt gemaakt uit `WIJZIGINGEN.md`. Bouw en publiceer de website dus opnieuw na elke release.
 - `site/nieuws.json` is de lijst met meldingen die de app toont (aanbieding, nieuws). Leeg is `[]`.

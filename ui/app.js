@@ -2605,7 +2605,16 @@ function waveTick() {
 function initWave() {
   const wrap = $('#gridWrap');
   // Timeline: het kopje dat bovenaan plakt krijgt een dunne lijn eronder
-  const stuck = () => { const top = wrap.getBoundingClientRect().top; for (const g of wrap.querySelectorAll('.grp')) g.classList.toggle('vast', wrap.scrollTop > 0 && Math.abs(g.getBoundingClientRect().top - top) < 1.5); };
+  // en het volgende kopje duwt het vorige omhoog weg zodra het de bovenrand bereikt
+  const stuck = () => {
+    const top = wrap.getBoundingClientRect().top, gs = [...wrap.querySelectorAll('.grp')];
+    gs.forEach(g => { g.style.translate = ''; });
+    gs.forEach((g, i) => {
+      const r = g.getBoundingClientRect(), vast = wrap.scrollTop > 0 && Math.abs(r.top - top) < 1.5; g.classList.toggle('vast', vast);
+      const next = gs[i + 1]; if (!vast || !next) return;
+      const over = r.bottom - next.getBoundingClientRect().top; if (over > 0) g.style.translate = '0 ' + (-over).toFixed(1) + 'px';
+    });
+  };
   wrap.addEventListener('scroll', stuck, { passive: true });
   wrap.addEventListener('scroll', () => {
     const d = wrap.scrollTop - wave.last; wave.last = wrap.scrollTop;
@@ -2891,18 +2900,18 @@ function initEvents() {
       if (sp.space) selectNodes([]);
       return;
     }
-    if (typing || $('#dlg').open || km.open) return;
-    // ⌘Z: het laatste dat je weggooide komt terug (in tekstvelden blijft ⌘Z gewoon tekst terugzetten)
-    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); return undoTrash(); }
-    // ⌘1, ⌘2, ⌘3: Canvas, Timeline, Collections
-    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && ['1', '2', '3'].includes(e.key)) {
-      e.preventDefault();
+    // ⌘1, ⌘2, ⌘3: Canvas, Timeline, Collections (ook vanuit het zoekveld; die toetsen typen nooit iets)
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && ['1', '2', '3'].includes(e.key) && !$('#dlg').open && !km.open) {
+      e.preventDefault(); if (typing) e.target.blur();
       if (detailId != null) closeDetail(); if (ql.id) closeQuickLook();
       const b = document.querySelector('#mode button[data-mode="' + ['wall', 'library', 'collections'][+e.key - 1] + '"]');
       if (b) b.click();
       if (!state.modeKeys) { state.modeKeys = true; saveMeta(); modeKeyHints(); }
       return;
     }
+    if (typing || $('#dlg').open || km.open) return;
+    // ⌘Z: het laatste dat je weggooide komt terug (in tekstvelden blijft ⌘Z gewoon tekst terugzetten)
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); return undoTrash(); }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a' && !sp.space && detailId == null && !['collections', 'trash'].includes(state.view.kind)) {
       e.preventDefault(); state.display = 'grid'; for (const it of visibleItems()) state.selected.add(it.id); return renderAll();
     }

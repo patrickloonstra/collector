@@ -20,7 +20,7 @@
       <header class="nav">
         <a class="brand" href="#top"><img src="assets/icon.svg" alt="" width="26" height="26"><span>Collector</span></a>
         <nav aria-label="Pagina">
-          <a href="#demo">Demo</a>
+          <a href="#demo">Hoe het werkt</a>
           <a href="#wat">Wat het doet</a>
           <a href="#kopen">Prijs</a>
           <a href="wijzigingen/">Wat is er nieuw</a>
@@ -33,7 +33,7 @@
         <p class="lead">Een Mac-app voor ontwerpers. Bewaar een beeld met één toets, vind het terug op kleur of onderwerp, en kom het weer tegen in een collectie die langzaam voorbij drijft.</p>
         <div class="cta">
           <a class="btn dark" href="__DMG__">Download voor Mac</a>
-          <a class="btn" href="#demo">Probeer de demo</a>
+          <a class="btn" href="#demo">Bekijk hoe het werkt</a>
         </div>
         <p class="fine">7 dagen proberen, daarna € 9 eenmalig. Voor Macs met een Apple-chip (M1 en nieuwer).</p>
       </div>
@@ -43,10 +43,9 @@
 
   <section class="demo" id="demo">
     <div class="frame">
-      <iframe src="demo/" title="Demo van Collector" loading="lazy"></iframe>
-      <img class="demo-fallback" src="media/collector.gif" alt="De ontdekwand van Collector: beelden drijven voorbij, een beeld krijgt een hartje en drie beelden vliegen naar de waaier linksonder." loading="lazy">
+      <video src="media/collector.mp4" poster="media/collector.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Schermopname van Collector: beelden drijven voorbij, een beeld wordt erin gesleept, krijgt een hartje, wordt verzameld, weggegooid en teruggezet, en daarna Timeline en Collections."></video>
     </div>
-    <p class="hint">Dit is de echte interface, met voorbeeldbeelden. Klik erin, beweeg over een beeld en druk op <kbd>L</kbd> of <kbd>C</kbd>. Sleep om door de wand te bewegen.</p>
+    <p class="hint">Zo werkt Collector: sleep een beeld erin, geef het een hartje met <kbd>L</kbd>, verzamel met <kbd>C</kbd>, gooi weg met <kbd>X</kbd> en zet terug met <kbd>⌘Z</kbd>. Met <kbd>⌘1</kbd>, <kbd>⌘2</kbd> en <kbd>⌘3</kbd> wissel je tussen Canvas, Timeline en Collections.</p>
   </section>
 
   <section class="what" id="wat">
@@ -109,8 +108,12 @@
 </footer>
 <script src="kop.js" defer></script>
 <script>
-// De live demo alleen op een breed scherm; anders het bewegende beeld.
-(() => { const f = document.querySelector('.demo iframe'); if (matchMedia('(max-width: 900px)').matches && f) f.remove(); })();
+// De video speelt alleen als hij in beeld is (scheelt rekenwerk), en niet bij "minder beweging".
+(() => {
+  const v = document.querySelector('.demo video'); if (!v) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { v.removeAttribute('autoplay'); v.controls = true; v.pause(); return; }
+  new IntersectionObserver(([e]) => { if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }, { threshold: 0.2 }).observe(v);
+})();
 </script>
 </body>
 </html>

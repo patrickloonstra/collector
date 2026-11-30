@@ -42,8 +42,7 @@ kbd { font: inherit; font-size: .84em; border: 1px solid #d6cab8; border-radius:
 
 .demo { padding: 0 clamp(14px, 3vw, 42px) clamp(56px, 8vw, 120px); scroll-margin-top: 30px; }
 .frame { max-width: 1320px; margin: 0 auto; border-radius: 10px; overflow: hidden; background: #fff; border: 1px solid var(--line); }
-.frame iframe { display: block; width: 100%; height: min(76vh, 780px); min-height: 520px; border: 0; }
-.demo-fallback { display: none; width: 100%; height: auto; }
+.frame video { display: block; width: 100%; height: auto; aspect-ratio: 1280 / 800; background: #fff; }
 .hint { max-width: var(--col); margin: 18px auto 0; font-size: 16px; color: var(--soft); }
 
 .what, .keys, .files, .price, .faq { max-width: var(--col); margin: 0 auto; padding: clamp(44px, 6vw, 84px) 22px; scroll-margin-top: 30px; }
@@ -96,9 +95,6 @@ footer p + p { margin-top: 6px; }
   .nav nav { display: none; }
   .kop { height: 200vh; }
   .kop-midden .lead { font-size: 16px; }
-  .frame iframe { display: none; }
-  .demo-fallback { display: block; }
-  .hint { display: none; }
   dl > div, .log section { grid-template-columns: 1fr; }
   .keys dl > div { grid-template-columns: 90px minmax(0, 1fr); }
 }
