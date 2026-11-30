@@ -2,6 +2,14 @@
 
 Het bovenste blok hoort bij de versie in `package.json` en verschijnt als toelichting bij de release.
 
+## 0.1.16
+
+- **Nieuwe namen onderin:** de weergaven heten nu Canvas (de drijvende wand), Timeline (het raster) en Collections.
+- **Timeline per dag:** boven de beelden staat wanneer ze zijn toegevoegd: Vandaag, Gisteren of een datum. Scrol je naar beneden, dan blijft dat moment bovenaan staan tot het volgende het overneemt.
+- **Wisselen gaat vloeiend:** kies je een ander filter of een andere volgorde op het canvas, dan vliegen de beelden naar hun nieuwe plek in plaats van te verspringen.
+- **Een nieuwe letter:** de hele app gebruikt nu Funnel Display, ook de begroeting bij het opstarten en de polaroid en het verhaal bij delen.
+- **Rustiger schuifjes:** het zoomschuifje en de schuifjes voor tussenruimte en ronde hoeken zijn een dunne lijn met een wit bolletje.
+
 ## 0.1.15
 
 - **Ontdek is losser:** de beelden staan niet meer in kolommen maar liggen vrij verspreid, elk in een eigen maat, met lucht ertussen. Ze deinen heel licht mee terwijl de wand drijft.
