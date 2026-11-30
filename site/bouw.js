@@ -25,6 +25,7 @@ const fill = html => html
 // landingspagina
 fs.writeFileSync(path.join(out, 'index.html'), fill(fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8')));
 cp(path.join(__dirname, 'site.css'), path.join(out, 'site.css'));
+cp(path.join(__dirname, 'kop.js'), path.join(out, 'kop.js'));
 cp(path.join(__dirname, 'nieuws.json'), path.join(out, 'nieuws.json'));
 cp(path.join(root, 'ui', 'assets', 'icon.svg'), path.join(out, 'assets', 'icon.svg'));
 cp(path.join(root, 'ui', 'assets', 'krabbels.svg'), path.join(out, 'assets', 'krabbels.svg'));

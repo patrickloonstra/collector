@@ -81,6 +81,7 @@ De repo is openbaar, en dat moet zo blijven: de app leest de lijst met releases 
 De landingspagina met demo staat op `dev.patrickloonstra.nl/collector` (repo `patrickloonstra/dev`, map `collector/`). De bron staat hier in `site/`; op dev staat alleen het resultaat.
 
 - Bouwen: `python3 docs/maak-voorbeelden.py <map>` en dan `node site/bouw.js <doelmap> <map>`. Zet de inhoud van de doelmap in `collector/` van de dev-repo en push daar naar `main`.
+- De kop van de landingspagina is een collectie die je doorscrolt (`site/kop.js`, `.kop` in `site/site.css`): de voorbeeldbeelden van de demo liggen vrij verspreid zoals op het canvas, scrollen schuift erdoorheen terwijl de naam Collector in het midden blijft staan, slepen kan met de muis, en zonder iets te doen drijft het. Beelden achter de tekst en het menu worden bijna doorzichtig.
 - De demo is de echte interface uit `ui/` met `data-demo` (eigen voorbeeldbeelden, geen AI-model).
 - Speeltuin: `demo/?speeltuin` toont een paneel om de wand live af te stellen (`tune`, `TUNE_DEF`, `initSpeeltuin`): bedekt, maatverschil, drijven, deinen, rimpeling, zoekeffect (alleen treffers, magneet, licht) en scrolleffect (ademen, meerekken). Bewaard in de browser; "Kopieer" geeft de waarden. De app zelf gebruikt `TUNE_DEF`: neem gekozen waarden daar over.
 - "Wat is er nieuw" wordt gemaakt uit `WIJZIGINGEN.md`. Bouw en publiceer de website dus opnieuw na elke release.

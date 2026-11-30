@@ -13,28 +13,31 @@
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
-<header class="nav">
-  <a class="brand" href="#top"><img src="assets/icon.svg" alt="" width="26" height="26"><span>Collector</span></a>
-  <nav aria-label="Pagina">
-    <a href="#demo">Demo</a>
-    <a href="#wat">Wat het doet</a>
-    <a href="#kopen">Prijs</a>
-    <a href="wijzigingen/">Wat is er nieuw</a>
-  </nav>
-  <a class="btn dark small" href="__DMG__">Download</a>
-</header>
-
 <main id="top">
-  <section class="hero">
-    <div class="hero-art"><div class="pattern" aria-hidden="true"></div><img src="assets/icon.svg" alt=""></div>
-    <div class="hero-text">
-      <h1>Een thuis voor alles wat je mooi vindt</h1>
-      <p class="lead">Collector is een Mac-app voor ontwerpers. Je bewaart een beeld met één toets, vindt het terug op kleur of onderwerp, en komt het weer tegen in een wand van je eigen beelden die langzaam voorbij drijft.</p>
-      <div class="cta">
-        <a class="btn dark" href="__DMG__">Download voor Mac</a>
-        <a class="btn" href="#demo">Probeer de demo</a>
+  <section class="kop">
+    <div class="kop-plak">
+      <div class="kop-wand" aria-hidden="true"></div>
+      <header class="nav">
+        <a class="brand" href="#top"><img src="assets/icon.svg" alt="" width="26" height="26"><span>Collector</span></a>
+        <nav aria-label="Pagina">
+          <a href="#demo">Demo</a>
+          <a href="#wat">Wat het doet</a>
+          <a href="#kopen">Prijs</a>
+          <a href="wijzigingen/">Wat is er nieuw</a>
+        </nav>
+        <a class="btn dark small" href="__DMG__">Download</a>
+      </header>
+      <div class="kop-midden">
+        <h1>Collector</h1>
+        <p class="kop-titel">Een thuis voor alles wat je mooi vindt</p>
+        <p class="lead">Een Mac-app voor ontwerpers. Bewaar een beeld met één toets, vind het terug op kleur of onderwerp, en kom het weer tegen in een collectie die langzaam voorbij drijft.</p>
+        <div class="cta">
+          <a class="btn dark" href="__DMG__">Download voor Mac</a>
+          <a class="btn" href="#demo">Probeer de demo</a>
+        </div>
+        <p class="fine">7 dagen proberen, daarna € 9 eenmalig. Voor Macs met een Apple-chip (M1 en nieuwer).</p>
       </div>
-      <p class="fine">7 dagen proberen, daarna € 9 eenmalig. Voor Macs met een Apple-chip (M1 en nieuwer).</p>
+      <p class="kop-hint">Scrol door de collectie, of sleep</p>
     </div>
   </section>
 
@@ -104,6 +107,7 @@
   <p>Gemaakt door <a href="https://patrickloonstra.nl">Patrick Loonstra</a></p>
   <p class="fine">Versie __VERSION__ · gepubliceerd __PUBDATE__ · bron __COMMIT__</p>
 </footer>
+<script src="kop.js" defer></script>
 <script>
 // De live demo alleen op een breed scherm; anders het bewegende beeld.
 (() => { const f = document.querySelector('.demo iframe'); if (matchMedia('(max-width: 900px)').matches && f) f.remove(); })();
