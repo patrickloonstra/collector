@@ -60,6 +60,19 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   const lay0 = await indeling();
   ok(await p.$eval('#gridWrap', e => e.hidden) && vol.bedekt > 0.3 && vol.leeg === 0 && lay0.overlap < 0.02 && vol.links >= vol.soorten * 0.6 && vol.soorten === imgs.length, 'met ' + imgs.length + ' beelden opent Ontdek: losse beelden verspreid over het hele scherm (' + Math.round(vol.bedekt * 100) + '% bedekt, ' + vol.leeg + ' lege vlakken, overlap ' + lay0.overlap.toFixed(3) + ', ' + vol.links + ' verschillende linkerkanten bij ' + vol.soorten + ' beelden, alle ' + vol.soorten + ' beelden doen mee)');
   ok((await p.getAttribute('#mode button[data-mode="wall"]', 'aria-pressed')) === 'true', 'onderin staat Canvas aan');
+  { // ⌘1, ⌘2, ⌘3 wisselen de weergave; de sneltoets staat erbij tot je hem gebruikt hebt
+    const zie = () => p.$eval('#mode button[data-mode="library"] .mkey', e => +getComputedStyle(e).opacity > 0.3 && e.getBoundingClientRect().width > 4);
+    const eerst = await zie(); await shot('0b-sneltoetsen');
+    const aan = () => p.$eval('#mode button[aria-pressed="true"]', e => e.dataset.mode);
+    await p.mouse.move(100, 500);
+    await p.keyboard.press('Control+2'); await p.waitForTimeout(300); const m2 = await aan();
+    await p.keyboard.press('Control+3'); await p.waitForTimeout(300); const m3 = await aan();
+    await p.keyboard.press('Control+1'); await p.waitForSelector('.wtile'); await p.waitForTimeout(300); const m1 = await aan();
+    ok(m2 === 'library' && m3 === 'collections' && m1 === 'wall', 'Ctrl/⌘1, 2 en 3 wisselen tussen Canvas, Timeline en Collections');
+    const daarna = await zie(); await p.hover('#mode button[data-mode="library"]'); await p.waitForTimeout(250); const hover = await zie(); await p.mouse.move(100, 500);
+    ok(eerst && !daarna && hover && (await p.textContent('#mode button[data-mode="library"] .mkey')).endsWith('2'), 'de sneltoets staat onderin tot je hem gebruikt; daarna alleen als je erover beweegt');
+    await p.waitForTimeout(600);
+  }
   { // het nieuwste beeld (het laatst toegevoegde) ligt in het midden, het oudste verder naar buiten
     const titel = f => path.basename(f).replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ');
     const m = await p.evaluate(([nieuw, oud]) => {
@@ -214,9 +227,10 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
     const na = await indeling();
     const naar = dichtbij.map(o => { const m = na.rs.filter(x => x.id === o.id).map(x => Math.hypot(x.x - gx, x.y - gy)); return m.length ? o.d - Math.min(...m) : 0; });
     ok(Math.max(...naar) > 15 && na.overlap < 0.03, 'na weggooien schuiven de buren naar het gat (' + naar.map(Math.round).join(', ') + ' px dichterbij) zonder te overlappen');
-    await p.click('#nav >> text=Prullenbak'); await p.waitForSelector('.card'); await p.click('.card >> nth=0'); await p.click('#selbar >> text=Terugzetten'); await p.waitForTimeout(300);
-    await p.click('#nav >> text=Alles'); await p.click('#mode >> text=Canvas'); await p.waitForSelector('.wtile'); await p.waitForTimeout(300);
-    ok(+(await p.textContent('#nav .nav-item:has-text("Prullenbak") .count')) === t1, 'en het weggegooide beeld komt gewoon terug');
+    ok((await p.textContent('#toasts')).includes('Z zet terug'), 'de melding zegt dat je het kunt terugzetten');
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(900);
+    const terug = await p.evaluate(g => { const t = [...document.querySelectorAll('.wtile[data-id="' + g.id + '"]')].map(e => e.getBoundingClientRect()).map(r => Math.hypot(r.left + r.width / 2 - g.x, r.top + r.height / 2 - g.y)); return t.length ? Math.round(Math.min(...t)) : -1; }, gat);
+    ok(+(await p.textContent('#nav .nav-item:has-text("Prullenbak") .count')) === t1 && terug >= 0 && terug < 60, 'Ctrl/⌘Z zet het weggegooide beeld terug, op dezelfde plek (' + terug + ' px ernaast)');
   }
   ok(await p.$$eval('#nav .auto-dot', e => e.length) === 0, 'tags zijn ingeklapt');
   await p.click('.foldbtn'); await p.waitForTimeout(150); ok(await p.$$eval('#nav .auto-dot', e => e.length) > 0, 'klik op Tags klapt ze uit');

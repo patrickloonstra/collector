@@ -27,6 +27,28 @@ function toast(msg, ms = 2600) {
   $('#toasts').append(t);
   setTimeout(() => t.remove(), ms);
 }
+// ---------- Ongedaan maken (⌘Z): wat je weggooit, zet ⌘Z terug op dezelfde plek ----------
+const undoStack = [];
+const MOD = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘' : 'Ctrl+';
+/** Onthoudt wat er naar de prullenbak ging, en waar het op de wand lag. Roep aan vóór het weggooien. */
+function rememberTrash(its) {
+  if (!its.length) return;
+  const ids = new Set(its.map(i => i.id));
+  const tile = [...document.querySelectorAll('.wtile')].find(t => ids.has(t.dataset.id) && t.getClientRects().length), r = tile && tile.getBoundingClientRect();
+  undoStack.push({ ids: [...ids], at: r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null });
+  if (undoStack.length > 30) undoStack.shift();
+}
+const trashedMsg = n => (n === 1 ? 'Naar de prullenbak' : n + ' items naar de prullenbak') + ' · ' + MOD + 'Z zet terug';
+async function undoTrash() {
+  const last = undoStack.pop();
+  if (!last) return toast('Er is niets om ongedaan te maken');
+  const its = last.ids.map(id => state.items.find(i => i.id === id)).filter(i => i && i.trashed);
+  if (!its.length) return undoTrash(); // al teruggezet via de prullenbak: dan de stap daarvoor
+  for (const it of its) { delete it.trashed; await DB.put('items', it); }
+  dupIndex();
+  toast(its.length === 1 ? 'Teruggezet' : its.length + ' items teruggezet');
+  wall.at = last.at; renderAll(); welcome(its);
+}
 /** Fouten gaan in de app naar het logboek, zodat ze terug te vinden zijn. */
 function logError(text) {
   console.warn(text);
@@ -138,7 +160,7 @@ function blobUrl(kind, id) {
 function dropUrls(id) {
   for (const m of [urls.thumb, urls.full]) { const p = m.get(id); if (p) p.then(u => u && URL.revokeObjectURL(u)); m.delete(id); }
 }
-const saveMeta = () => DB.put('meta', { libId: state.libId, size3: state.size, gap: state.gap, radius: state.radius, bak: state.bak, tagsOpen: state.tagsOpen, sort: state.sort, ai: AI.on }, 'settings');
+const saveMeta = () => DB.put('meta', { libId: state.libId, size3: state.size, gap: state.gap, radius: state.radius, bak: state.bak, tagsOpen: state.tagsOpen, sort: state.sort, ai: AI.on, modeKeys: state.modeKeys }, 'settings');
 const libItems = () => state.items.filter(i => i.lib === state.libId && !i.trashed);
 const trashItems = () => state.items.filter(i => i.lib === state.libId && i.trashed);
 const libCols = () => state.cols.filter(c => c.lib === state.libId);
@@ -319,6 +341,7 @@ async function cleanDups() {
   if (!n) return;
   const loose = groups.filter(g => !g.exact).length;
   if (!await dialog({ title: 'Dubbele opruimen?', text: (n === 1 ? '1 beeld gaat' : n + ' beelden gaan') + ' naar de prullenbak. Per groep blijft het grootste beeld staan, met alle tags en collecties van de andere.' + (loose ? ' In ' + (loose === 1 ? '1 groep' : loose + ' groepen') + ' is het hetzelfde beeld in een andere maat: kijk die even na.' : '') + ' Je haalt ze altijd terug uit de prullenbak.', ok: 'Opruimen' })) return;
+  rememberTrash(groups.flatMap(g => g.items.slice(1)));
   for (const g of groups) {
     const [keep, ...rest] = g.items;
     for (const o of rest) {
@@ -873,8 +896,9 @@ async function bulkDelete() {
     if (!await dialog({ title: nItems(n) + ' definitief verwijderen?', text: 'Dit kun je niet terugdraaien.', ok: 'Verwijderen' })) return;
     for (const it of its) await purgeItem(it);
   } else {
+    rememberTrash(its);
     for (const it of its) { it.trashed = Date.now(); await DB.put('items', it); }
-    toast(nItems(n) + ' naar de prullenbak');
+    toast(trashedMsg(n));
   }
   state.selected.clear(); renderAll();
 }
@@ -886,8 +910,9 @@ async function emptyTrash() {
 }
 /** Naar de prullenbak. Terugzetten kan daar. */
 async function removeItem(it) {
+  rememberTrash([it]);
   it.trashed = Date.now(); await DB.put('items', it);
-  toast('Naar de prullenbak'); renderAll();
+  toast(trashedMsg(1)); renderAll();
 }
 async function purgeItem(it) {
   await DB.del('items', it.id); await DB.del('thumbs', it.id); await DB.del('fulls', it.id); await DB.del('embs', it.id);
@@ -1347,7 +1372,7 @@ function itemMenu(e, id) {
       act(its.every(i => i.liked) ? '♥ Love weghalen' : '♥ Love', () => { const on = !its.every(i => i.liked); its.filter(i => !!i.liked !== on).forEach(i => toggleLike(i.id)); }),
       act('Collect', () => collect(ids)),
       its.length === 1 && act('Openen', () => openDetail(id)),
-      act('Weggooien', async () => { for (const it of its) { it.trashed = Date.now(); await DB.put('items', it); } state.selected.clear(); toast(nItems(its.length) + ' naar de prullenbak'); renderAll(); }, 'danger')));
+      act('Weggooien', async () => { rememberTrash(its); for (const it of its) { it.trashed = Date.now(); await DB.put('items', it); } state.selected.clear(); toast(trashedMsg(its.length)); renderAll(); }, 'danger')));
   m.hidden = false;
   m.style.left = clamp(e.clientX, 8, innerWidth - m.offsetWidth - 8) + 'px';
   m.style.top = clamp(e.clientY, 8, innerHeight - m.offsetHeight - 8) + 'px';
@@ -1790,12 +1815,13 @@ async function importAll(file) {
 async function trashIds(ids) {
   const its = ids.map(id => state.items.find(i => i.id === id)).filter(i => i && !i.trashed); if (!its.length) return;
   const gone = new Set(its.map(i => i.id)), inView = detailId == null && !ql.id;
+  rememberTrash(its);
   if (inView) await shrinkAway(gone);
   const before = inView ? cardRects() : null;
   for (const it of its) { it.trashed = Date.now(); await DB.put('items', it); }
   if (ql.id) closeQuickLook();
   ql.hover = null; state.selected.clear();
-  toast(nItems(its.length) + ' naar de prullenbak');
+  toast(trashedMsg(its.length));
   if (inView) wallRemove(gone);
   if (detailId != null) closeDetail(); else renderAll();
   if (before) slideIn(before);
@@ -2866,6 +2892,17 @@ function initEvents() {
       return;
     }
     if (typing || $('#dlg').open || km.open) return;
+    // ⌘Z: het laatste dat je weggooide komt terug (in tekstvelden blijft ⌘Z gewoon tekst terugzetten)
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); return undoTrash(); }
+    // ⌘1, ⌘2, ⌘3: Canvas, Timeline, Collections
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && ['1', '2', '3'].includes(e.key)) {
+      e.preventDefault();
+      if (detailId != null) closeDetail(); if (ql.id) closeQuickLook();
+      const b = document.querySelector('#mode button[data-mode="' + ['wall', 'library', 'collections'][+e.key - 1] + '"]');
+      if (b) b.click();
+      if (!state.modeKeys) { state.modeKeys = true; saveMeta(); modeKeyHints(); }
+      return;
+    }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a' && !sp.space && detailId == null && !['collections', 'trash'].includes(state.view.kind)) {
       e.preventDefault(); state.display = 'grid'; for (const it of visibleItems()) state.selected.add(it.id); return renderAll();
     }
@@ -2911,6 +2948,15 @@ function initEvents() {
       if (e.key === '1') fitSpace();
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && state.selected.size) bulkDelete();
   });
+}
+/** Onderin bij Canvas, Timeline en Collections staat de sneltoets (⌘1, ⌘2, ⌘3). Tot je die één keer gebruikt; daarna alleen bij aanwijzen. */
+function modeKeyHints() {
+  const mode = $('#mode'); if (!mode) return;
+  mode.querySelectorAll('button[data-mode]').forEach((b, i) => {
+    let k = b.querySelector('.mkey');
+    if (!k) { k = h('kbd', { class: 'mkey', 'aria-hidden': 'true', text: MOD + (i + 1) }); b.append(k); b.title = b.firstChild.textContent + ' (' + MOD + (i + 1) + ')'; }
+  });
+  mode.classList.toggle('geleerd', !!state.modeKeys);
 }
 /** Staat er een canvas open? Zet nieuwe items er dan meteen op (ze zitten al in de collectie). */
 function landInSpace(items, at) {
@@ -2973,6 +3019,7 @@ async function start() {
   state.sort = meta.sort || 'new';
   if (meta.gap != null) state.gap = meta.gap; if (meta.radius != null) state.radius = meta.radius; applyLook();
   state.tagsOpen = !!meta.tagsOpen;
+  state.modeKeys = !!meta.modeKeys; modeKeyHints();
   state.bak = (Array.isArray(meta.bak) ? meta.bak : []).filter(id => state.items.some(i => i.id === id && !i.trashed));
   if (state.spaces.length) { // eenmalig: spaces worden collecties
     const n = await migrateSpaces(state.spaces);
