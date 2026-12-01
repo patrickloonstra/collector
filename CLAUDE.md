@@ -46,7 +46,7 @@ Mac-app (Electron) voor beeldreferenties. De gebruiker is ontwerper, geen ontwik
 
 ## Beeldmerk en README
 
-- Icoon: een handgeschreven C in heel donkergroen (`#062b1e`) op wit, `build/icon.svg`. Krabbelpatroon in dezelfde kleur: `build/krabbels.js`.
+- Logo: een C van 18 vlakke segmenten, van geel (`#F5A800`-achtig) naar oranje (`#FE6100`), uit het Figma-bestand "Collector" (frame "C / G — Sunset spokes (light)", node 6:2). Los logo: `ui/assets/logo.svg`. App-icoon: dat logo op een wit afgerond vlak, `build/icon.svg` (bron), `build/icon.png` (1024 px, gerenderd uit de svg) en `ui/assets/icon.svg` (app, splash, website, favicon). Teken het logo nooit na; neem de paden uit Figma over. Krabbelpatroon in donkergroen (`#062b1e`): `build/krabbels.js`.
 - `node build/dmg-background.js` tekent de achtergrond van het installatievenster opnieuw.
 - `python3 docs/maak-voorbeelden.py <map>` en daarna `node docs/maak-media.js <map>` (kop) en `node docs/maak-screencast.js <map>` (schermopname voor website en README) maken de beelden opnieuw. `maak-media.js` maakt ook een oudere gif; draai `maak-screencast.js` daarna, zodat de README de nieuwe gif heeft. Doe dat na een zichtbare wijziging aan de vorm. Gebruik in de openbare repo alleen eigen voorbeeldbeelden, nooit werk van anderen.
 
