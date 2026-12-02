@@ -13,6 +13,8 @@ Mac-app (Electron) voor beeldreferenties. De gebruiker is ontwerper, geen ontwik
 
 ## Testen
 
+- `node test/telling.js` test de anonieme telling, app-kant en serverkant samen (php nodig).
+
 - `node test/mcp.js` test de MCP-server (geen extra afhankelijkheden).
 - `node test/run.js` test motor en interface in een echte browser (Playwright met browsers nodig; gebruikt `test/fixtures/`).
 - `node test/extension.js` test de extensie samen met de motor (Playwright met browsers nodig, poort 4317 moet vrij zijn).
@@ -35,6 +37,8 @@ Mac-app (Electron) voor beeldreferenties. De gebruiker is ontwerper, geen ontwik
 - Meldingen (update, aanbieding, nieuws) zijn gestapelde kaartjes linksonder (`notes*`), weg te klikken en terug te lezen in Instellingen > Nieuws. Nieuws komt uit `site/nieuws.json` op de website; links mogen alleen naar patrickloonstra.nl wijzen.
 - Rechtsklik op een beeld geeft een ruim menu om het aan een collectie toe te voegen (`itemMenu`).
 - Delen (`openShare`, `drawPolaroid`, `sharePdf`) maakt van een collectie een polaroid, een verhaal of een PDF. Alles wordt in de app zelf getekend; de PDF is met de hand opgebouwd (`buildPdf`), zonder bibliotheek.
+- **Anonieme telling** (`app/telling.js`, server `site/api/ping.php`, overzicht `site/api/overzicht.php`): een willekeurige installatiecode, sessiecode, versie, macOS-versie, chip, gebeurtenis (eerste-start, start, bijgewerkt met `van`, open elk kwartier, stop) en hoe lang de app open en voorop is. Nooit beelden, namen, mappen, zoektermen of wat iemand in de app doet; de server bewaart geen IP-adres en weigert andere velden. Uit te zetten in Instellingen > Anoniem meetellen (`telling` in de app-instellingen). Alleen in de gebouwde app (of met `COLLECTOR_PING_URL`); tests zetten `COLLECTOR_NO_PING=1` of sturen naar een eigen adres. Gegevens staan naast de webmap in `collector-data/` (één `.jsonl` per maand). Het overzicht vraagt een wachtwoord; de hash staat in `api/sleutel.php` in de dev-repo (blijft bewaard via `.keep-on-publish`) of in `collector-secrets.php` naast de webmap. Test: `node test/telling.js` (php nodig). Voeg nooit iets toe aan de telling zonder het hier en op de website (Vragen) te noemen.
+- Bestanden die geen beeld zijn (video, PDF, ...) worden niet stil overgeslagen: `tellUnsupported` zegt welke en waarom.
 - Geen AI die beelden naar buiten stuurt. Ordenen met AI loopt via de MCP-server (`mcp/server.js`) en de assistent van de gebruiker zelf; de gebruiker zet dat aan in Instellingen > AI-assistent (kijken en ordenen apart, standaard uit; bewaard als `mcp` in de bibliotheek en afgedwongen door de motor in `server/server.js`). De uitleg is `openAssistantHelp`. **Nog niet openbaar:** de instelling verschijnt pas na `mcp` in het snelmenu, en website, README en wijzigingenlijst noemen de functie niet. De gebruiker kondigt haar later apart aan.
 - Dubbele beelden (`dupGroups`, `dupIndex`, `cleanDups`): elk beeld krijgt een vingerafdruk van het bestand (`hash`, SHA-256 van het bestand bij toevoegen) en van wat er te zien is (`ph`). Hetzelfde bestand opnieuw toevoegen wordt overgeslagen; wat al dubbel is staat in de zijbalk onder "Dubbele beelden" met een driehoekje. Opruimen gaat altijd naar de prullenbak.
 - Eén bibliotheek: er is geen kiezer meer. Onderin de zijbalk staan "Instellingen" (voluit) en de plus. De code voor meer bibliotheken bestaat nog; wisselen kan alleen via het snelmenu als er meer dan één is.
@@ -69,6 +73,10 @@ Schrijf koppen als gewone zinnen of gewone namen. App én website gebruiken éé
 - **De cache mag altijd verdwenen zijn.** Maak mappen aan vlak voor je erin schrijft of leest.
 
 - **Fouten horen in het logboek** (`collector.log` in `userData`, te openen via Help > Toon logboek). De gebruiker kan geen terminal lezen; vraag om het logboek.
+
+## Plannen
+
+Wat er later komt (GIF en video, uitgebreider optimaliseren, overal inzoomen, ...) staat in `PLANNEN.md`. Werk die bij als er iets af is of bijkomt.
 
 ## Uitbrengen
 

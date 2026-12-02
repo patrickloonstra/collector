@@ -413,8 +413,18 @@ async function addUrl(url, meta = {}) {
   if (url.startsWith('data:')) throw new Error('Kon de afbeelding niet lezen');
   return addLink(url, looksImage || meta.image, meta);
 }
+/** Bestanden die Collector (nog) niet kan toevoegen: zeg welke, en wanneer het wel kan. */
+function tellUnsupported(files) {
+  if (!files.length) return;
+  const kind = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|avi|mkv)$/i.test(f.name || '') ? 'video' : /pdf/.test(f.type) || /\.pdf$/i.test(f.name || '') ? 'pdf' : 'anders';
+  const kinds = new Set(files.map(kind)), name = files[0].name || 'Dit bestand';
+  const why = kinds.size === 1 && kinds.has('video') ? 'video kan Collector nog niet bewaren; dat komt in een volgende versie' : kinds.size === 1 && kinds.has('pdf') ? 'Collector bewaart beelden, nog geen PDF\'s' : 'Collector bewaart alleen beelden (JPG, PNG, WebP, GIF, HEIC)';
+  toast(files.length === 1 ? name + ' is niet toegevoegd: ' + why + '.' : files.length + ' bestanden zijn niet toegevoegd: ' + why + '.', 7000);
+  logError('Niet ondersteund, overgeslagen: ' + files.map(f => (f.name || '?') + ' (' + (f.type || 'onbekend type') + ')').join(', '));
+}
 async function addFiles(files, extra) {
-  const imgs = [...files].filter(f => f.type.startsWith('image/'));
+  const all = [...files], imgs = all.filter(f => f.type.startsWith('image/'));
+  tellUnsupported(all.filter(f => !f.type.startsWith('image/')));
   const out = []; let dups = 0;
   for (const f of imgs) {
     try { out.push(await addImage(f, { name: f.name, title: (f.name || '').replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').replace(/^image$/i, ''), ...extra })); }
@@ -2737,6 +2747,15 @@ function openSettings() {
       h('p', { class: 'set-help', style: { margin: 0 }, text: 'Slaat grote JPG- en PNG-beelden opnieuw op als WebP, vrijwel zonder zichtbaar verschil. Beelden breder dan ' + OPT_MAX_SIDE + ' pixels worden verkleind. Het origineel wordt nooit gewist: het verhuist naar de map Prullenbak.' }),
       msg, h('div', { class: 'set-actions' }, go)));
     say();
+  }
+  if (app && app.telling) {
+    const box = h('input', { type: 'checkbox', id: 'setTelling' }), code = h('p', { class: 'set-help' });
+    const show = st => { box.checked = st.aan; code.textContent = st.id ? 'Anonieme code van deze installatie: ' + st.id.slice(0, 8) + '. Noem die als je wilt dat de gegevens gewist worden.' : ''; };
+    box.onchange = async () => show(await app.telling.set(box.checked));
+    app.telling.get().then(show);
+    body.append(row('Anoniem meetellen',
+      h('p', { class: 'set-help', style: { margin: 0 }, text: 'Collector laat weten dat hij draait: welke versie, op welke macOS, en hoe lang hij open is. Zo weten we hoeveel mensen de nieuwste versie hebben. Nooit je beelden, namen, mappen, zoektermen of wat je in de app doet.' }),
+      h('label', { class: 'set-check' }, box, ' Tel mij anoniem mee'), code));
   }
   const all = allNotes();
   if (window.collectorApp) body.append(row('Nieuws',

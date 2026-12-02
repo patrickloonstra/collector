@@ -39,7 +39,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const marker = path.join(installed, 'Contents', 'Resources', 'nieuw.txt');
   // Niet blokkerend starten: deze test speelt zelf de downloadplek en moet dus kunnen blijven antwoorden.
   const launch = env => new Promise(res => {
-    const c = spawn(path.join(installed, 'Contents', 'MacOS', 'Collector'), [], { env: { ...process.env, COLLECTOR_LIBRARY: path.join(tmp, 'lib'), COLLECTOR_USERDATA: path.join(tmp, 'ud'), ...env } });
+    const c = spawn(path.join(installed, 'Contents', 'MacOS', 'Collector'), [], { env: { ...process.env, COLLECTOR_LIBRARY: path.join(tmp, 'lib'), COLLECTOR_USERDATA: path.join(tmp, 'ud'), COLLECTOR_NO_PING: '1', ...env } });
     let stdout = '', stderr = ''; c.stdout.on('data', d => { stdout += d; }); c.stderr.on('data', d => { stderr += d; });
     const t = setTimeout(() => c.kill('SIGKILL'), 90000);
     c.on('close', status => { clearTimeout(t); res({ status, stdout, stderr }); });

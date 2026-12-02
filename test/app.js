@@ -12,15 +12,17 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   const bin = process.env.COLLECTOR_APP_BIN;
   const args = [...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...(bin ? [] : [path.join(__dirname, '..')])];
   // nagebootste website: twee nieuwsberichten en een nieuwere versie
+  const pings = [];
   const web = http.createServer((q, r) => {
     const origin = 'http://127.0.0.1:' + web.address().port;
+    if (q.url.startsWith('/ping')) { let b = ''; q.on('data', d => { b += d; }); q.on('end', () => { try { pings.push(JSON.parse(b)); } catch (e) { pings.push({ fout: b }); } r.writeHead(204); r.end(); }); return; }
     r.writeHead(200, { 'Content-Type': 'application/json' });
     if (q.url.startsWith('/nieuws.json')) return r.end(JSON.stringify([{ id: 'actie', kind: 'Aanbieding', title: 'Black Friday', text: 'Tot maandag voor de helft.', link: origin + '/actie', label: 'Bekijk' }, { id: 'oud', title: 'Verlopen', until: '2020-01-01' }, { id: 'tip', title: 'Nieuw: rechtsklik', text: 'Voeg snel toe aan een collectie.' }, { id: 'kwaad', title: 'Vreemde link', link: 'https://kwaad.example/x' }]));
     r.end(JSON.stringify([{ tag_name: 'v9.9.9', draft: false, prerelease: false, body: '', assets: [{ name: 'Collector-9.9.9.zip', browser_download_url: origin + '/Collector-9.9.9.zip', size: 1 }] }]));
   });
   await new Promise(r => web.listen(0, '127.0.0.1', r));
   const site = 'http://127.0.0.1:' + web.address().port;
-  const envApp = { ...process.env, COLLECTOR_LIBRARY: library, COLLECTOR_USERDATA: ud, COLLECTOR_NEWS_URL: site + '/nieuws.json', COLLECTOR_UPDATE_FEED: site + '/releases' };
+  const envApp = { ...process.env, COLLECTOR_LIBRARY: library, COLLECTOR_USERDATA: ud, COLLECTOR_NEWS_URL: site + '/nieuws.json', COLLECTOR_UPDATE_FEED: site + '/releases', COLLECTOR_PING_URL: site + '/ping' };
   // Automatisch bijwerken uit: dan blijft de melding "is beschikbaar" staan, op elke computer hetzelfde.
   fs.mkdirSync(ud, { recursive: true }); fs.writeFileSync(path.join(ud, 'config.json'), JSON.stringify({ autoUpdate: false }));
   const app = await _electron.launch({ executablePath: bin || require('electron'), args, env: envApp });
@@ -94,7 +96,14 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   const p2 = await app2.firstWindow(); await p2.waitForSelector('#splash', { state: 'detached', timeout: 10000 }); await p2.waitForTimeout(400);
   ok(await p2.$eval('#onboard', e => e.hidden), 'tweede start: wel het openingsscherm, geen uitleg meer');
   ok(await p2.$eval('#notes', e => e.hidden), 'weggeklikte meldingen komen na een herstart niet terug');
+  await p2.waitForTimeout(3000); // de telling wacht even na het opstarten
   await app2.close(); web.close();
+  { // anonieme telling: eerste start, dan een gewone start, met dezelfde installatiecode en niets persoonlijks
+    const ev = pings.map(x => x.gebeurtenis), id = pings[0] && pings[0].id, keys = new Set(pings.flatMap(x => Object.keys(x)));
+    const mag = new Set(['id', 'sessie', 'versie', 'gebeurtenis', 'os', 'osVersie', 'arch', 'open', 'voor', 'van']);
+    ok(ev[0] === 'eerste-start' && ev.includes('start') && pings.every(x => x.id === id && /^[0-9a-f-]{36}$/.test(x.id)) && [...keys].every(k => mag.has(k)),
+      'anonieme telling: ' + ev.join(', ') + ', steeds dezelfde code, alleen ' + [...keys].join(', '));
+  }
   ok(errs.length === 0, errs.length ? 'fouten: ' + errs.slice(0, 3).join(' / ') : 'geen fouten in het venster');
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(failed ? failed + ' mislukt' : 'Alles geslaagd'); process.exit(failed ? 1 : 0);

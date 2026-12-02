@@ -23,6 +23,8 @@ jobs:
       - run: npm ci
       - name: Test de MCP-koppeling
         run: node test/mcp.js
+      - name: Test de anonieme telling (app en server; slaat over als php ontbreekt)
+        run: node test/telling.js
       - name: Zet het buildnummer in de app
         run: echo '{"build":${{ github.run_number }},"sha":"${{ github.sha }}"}' > app/build.json
       - name: Bouw de app (Apple Silicon)

@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('collectorApp', {
   setOnboarded: () => ipcRenderer.invoke('set-onboarded'),
   toggleFullscreen: () => ipcRenderer.invoke('toggle-fullscreen'),
   news: () => ipcRenderer.invoke('news-get'),
+  telling: { get: () => ipcRenderer.invoke('telling-get'), set: on => ipcRenderer.invoke('telling-set', on) },
   update: {
     get: () => ipcRenderer.invoke('update-get'),
     check: () => ipcRenderer.invoke('update-check'),

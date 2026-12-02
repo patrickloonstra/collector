@@ -114,6 +114,11 @@ async function fetchNews() {
   } catch (e) { return []; } // geen verbinding of geen geldig lijstje: dan gewoon geen nieuws
 }
 ipcMain.handle('news-get', () => fetchNews());
+// Anonieme telling van versies en gebruiksduur (zie app/telling.js). Niet in tests en niet als je de app uit de broncode start.
+const { Telling } = require('./telling');
+let telling = null;
+ipcMain.handle('telling-get', () => telling ? telling.status() : { aan: readConfig().telling !== false, id: readConfig().installId || null });
+ipcMain.handle('telling-set', (e, on) => telling ? telling.zet(on) : (writeConfig({ ...readConfig(), telling: !!on }), { aan: !!on, id: readConfig().installId || null }));
 ipcMain.handle('toggle-fullscreen', () => { if (win) win.setFullScreen(!win.isFullScreen()); });
 ipcMain.handle('reset-library', async () => {
   try { await server.switchLibrary(defaultLibrary()); } catch (e) { dialog.showErrorBox('De standaardmap kan niet gebruikt worden', defaultLibrary() + '\n\n' + e.message); return false; }
@@ -184,6 +189,10 @@ else {
       return;
     }
     app.on('activate', () => { if (!win) createWindow(); });
+    telling = new Telling({ readConfig, writeConfig, version: app.getVersion(), log, enabled: (app.isPackaged || !!process.env.COLLECTOR_PING_URL) && process.env.COLLECTOR_NO_PING !== '1' });
+    telling.focus(!!(win && win.isFocused()));
+    app.on('browser-window-focus', () => telling.focus(true)); app.on('browser-window-blur', () => telling.focus(false));
+    setTimeout(() => telling.start().catch(() => {}), 2500);
     // Bij elke start kijken of er een nieuwere versie is, en daarna elke zes uur.
     setTimeout(() => checkForUpdates().catch(() => {}), 4000);
     // Staat de app de hele dag open: elke twee uur opnieuw, en ook als je na lange tijd terugkomt.
@@ -192,6 +201,7 @@ else {
   });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
   app.on('before-quit', () => {
+    if (telling) telling.stop().catch(() => {});
     if (server) server.state.library.flush().catch(() => {});
     if (updater && updater.state.status === 'ready') updater.installOnQuit(false); // staat er een update klaar, dan installeren we die bij het afsluiten
   });

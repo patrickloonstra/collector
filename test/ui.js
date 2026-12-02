@@ -183,6 +183,10 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   await p.click('#nav >> text=Prullenbak'); await p.waitForSelector('.card'); await p.click('.card >> nth=0'); await p.click('.card >> nth=1'); await p.click('#selbar >> text=Terugzetten'); await p.waitForTimeout(400);
   ok(+(await p.textContent('#nav .nav-item:has-text("Prullenbak") .count')) === t0, 'en uit de prullenbak haal je ze gewoon terug');
   await p.click('#nav >> text=Alles'); await p.click('#mode >> text=Canvas'); await p.waitForSelector('.wtile'); await p.waitForTimeout(300);
+  // Een bestand dat geen beeld is: niet stil overslaan, maar zeggen waarom
+  await p.setInputFiles('#file', { name: 'filmpje.mp4', mimeType: 'video/mp4', buffer: Buffer.from('geen echte video') }); await p.waitForTimeout(400);
+  ok((await p.textContent('#toasts')).includes('filmpje.mp4 is niet toegevoegd: video kan Collector nog niet bewaren'), 'een video geeft een melding in plaats van stil te verdwijnen');
+  await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
   // Een nieuw beeld via de plus-knop komt midden in beeld als een rimpeling te liggen
   const nieuw = Buffer.from((await p.evaluate(() => { // een echt nieuw beeld: geel met een rode streep
     const c = document.createElement('canvas'); c.width = 900; c.height = 700; const x = c.getContext('2d');
