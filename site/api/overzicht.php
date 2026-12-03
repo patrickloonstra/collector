@@ -44,9 +44,14 @@ foreach (glob($map . '/telling-*.jsonl') ?: [] as $f) {
   foreach (file($f, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $l) { $r = json_decode($l, true); if (is_array($r) && isset($r['t'], $r['id'])) $rijen[] = $r; }
 }
 usort($rijen, fn($a, $b) => $a['t'] <=> $b['t']);
-$per = []; $sessies = []; $updates = []; $dagen = []; $macos = [];
+$per = []; $sessies = []; $updates = []; $dagen = []; $macos = []; $leven = [];
 foreach ($rijen as $r) {
   $id = $r['id'];
+  // gebruik over de hele looptijd, per installatie: welke dagen, welke sessies (met hoe lang voorop)
+  $lv = $leven[$id] ?? ['dagen' => [], 'sessies' => []];
+  $lv['dagen'][gmdate('Y-m-d', $r['t'])] = 1;
+  $lv['sessies'][$r['sessie']] = max($lv['sessies'][$r['sessie']] ?? 0, (int)$r['voor']);
+  $leven[$id] = $lv;
   $p = $per[$id] ?? ['eerst' => $r['t'], 'laatst' => 0, 'versie' => ''];
   $p['laatst'] = $r['t']; $p['versie'] = $r['versie']; $per[$id] = $p;
   if ($r['t'] >= $nu - 30 * $dag) {
@@ -81,6 +86,41 @@ if (!$versies) echo '<tr><td colspan="4">Nog geen gegevens.</td></tr>';
 echo '</table>';
 
 $opens = array_column($sessies, 'open'); $voors = array_column($sessies, 'voor');
+// ---- gebruik over de hele looptijd ----
+$rij = [];
+foreach ($per as $id => $p) { $lv = $leven[$id]; $rij[] = ['id' => substr($id, 0, 8), 'eerst' => $p['eerst'], 'laatst' => $p['laatst'], 'versie' => $p['versie'], 'starts' => count($lv['sessies']), 'dagen' => count($lv['dagen']), 'voor' => array_sum($lv['sessies'])]; }
+usort($rij, fn($a, $b) => $b['laatst'] <=> $a['laatst']);
+$oud = array_filter($rij, fn($x) => $x['eerst'] <= $nu - 7 * $dag);
+$blijft = count(array_filter($oud, fn($x) => $x['laatst'] >= $nu - 7 * $dag));
+echo '<h2>Gebruik over de hele looptijd</h2><p class="fine">Per installatie, met alleen de eerste tekens van de anonieme code.</p><div class="getallen">';
+foreach ([['Keren opgestart, mediaan', $mediaan(array_column($rij, 'starts'))], ['Dagen gebruikt, mediaan', $mediaan(array_column($rij, 'dagen'))], ['Nog in gebruik na een week', $oud ? round($blijft / count($oud) * 100) . '%' : '–']] as [$l, $n]) echo '<div><b>', $e($n), '</b><span>', $e($l), '</span></div>';
+echo '</div><table style="margin-top:22px"><tr><th>Code</th><th>Sinds</th><th>Laatst</th><th>Versie</th><th class="n">Keren</th><th class="n">Dagen</th><th class="n">Voorop</th></tr>';
+$datum = fn($t) => date('j-n-Y', $t);
+foreach (array_slice($rij, 0, 200) as $x) echo '<tr><td>', $e($x['id']), '</td><td>', $datum($x['eerst']), '</td><td>', $datum($x['laatst']), '</td><td', $x['versie'] === $nieuwste ? ' class="nieuw"' : '', '>', $e($x['versie']), '</td><td class="n">', $x['starts'], '</td><td class="n">', $x['dagen'], '</td><td class="n">', $tijd($x['voor']), '</td></tr>';
+if (!$rij) echo '<tr><td colspan="7">Nog geen gegevens.</td></tr>';
+echo '</table>';
+
+// ---- downloads, zoals GitHub ze telt (een kwartier bewaard, zodat we GitHub niet bij elk bezoek vragen) ----
+$cache = $map . '/downloads.json'; $rel = null;
+if (is_file($cache) && filemtime($cache) > $nu - 900) $rel = json_decode((string)file_get_contents($cache), true);
+if (!is_array($rel)) {
+  $ctx = stream_context_create(['http' => ['header' => "User-Agent: Collector-overzicht\r\nAccept: application/vnd.github+json\r\n", 'timeout' => 6]]);
+  $raw = @file_get_contents('https://api.github.com/repos/patrickloonstra/collector/releases?per_page=30', false, $ctx);
+  $rel = $raw ? json_decode($raw, true) : null;
+  if (is_array($rel)) { $rel = array_map(fn($r) => ['tag' => $r['tag_name'] ?? '', 'datum' => $r['published_at'] ?? '', 'assets' => array_map(fn($a) => ['naam' => $a['name'] ?? '', 'n' => (int)($a['download_count'] ?? 0)], $r['assets'] ?? [])], $rel); @file_put_contents($cache, json_encode($rel)); }
+}
+if (is_array($rel) && $rel) {
+  echo '<h2>Downloads</h2><p class="fine">Zoals GitHub ze telt. Installatiebestand: wie Collector nieuw downloadt. Update: wat apps zelf binnenhalen om bij te werken.</p><table><tr><th>Versie</th><th>Uitgebracht</th><th class="n">Installatiebestand</th><th class="n">Update</th><th class="n">Extensie</th></tr>';
+  $tot = [0, 0];
+  foreach ($rel as $r) {
+    $n = ['dmg' => 0, 'zip' => 0, 'ext' => 0];
+    foreach ($r['assets'] as $a) { if (str_ends_with($a['naam'], '.dmg')) $n['dmg'] += $a['n']; elseif (str_starts_with($a['naam'], 'Collector-extensie')) $n['ext'] += $a['n']; elseif (str_ends_with($a['naam'], '.zip')) $n['zip'] += $a['n']; }
+    $tot[0] += $n['dmg']; $tot[1] += $n['zip'];
+    echo '<tr><td>', $e(ltrim($r['tag'], 'v')), '</td><td>', $r['datum'] ? date('j-n-Y', strtotime($r['datum'])) : '', '</td><td class="n">', $n['dmg'], '</td><td class="n">', $n['zip'], '</td><td class="n">', $n['ext'], '</td></tr>';
+  }
+  echo '<tr><td>Samen</td><td></td><td class="n">', $tot[0], '</td><td class="n">', $tot[1], '</td><td></td></tr></table>';
+}
+
 echo '<h2>Hoe lang</h2><p class="fine">Per keer dat Collector opstartte, de afgelopen dertig dagen. "Voorop" is de tijd dat het venster van Collector actief was.</p><table>',
   '<tr><td>Keren opgestart</td><td class="n">', count($sessies), '</td></tr>',
   '<tr><td>Open, mediaan</td><td class="n">', $tijd($mediaan($opens)), '</td></tr>',

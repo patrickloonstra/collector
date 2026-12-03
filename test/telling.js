@@ -45,6 +45,8 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   const getal = l => +(o.match(new RegExp('<b>(\\d+)</b><span>' + l)) || [])[1];
   ok(o.includes('Op welke versie') && o.includes('0.1.17 (nieuwste)') && getal('Installaties') === 1 && getal('Vandaag gebruikt') === 1, 'met het juiste wachtwoord: installaties, versies (0.1.17 de nieuwste) en gebruik');
   ok(o.includes('0.1.16 → 0.1.17'), 'het overzicht toont wie er bijgewerkt is');
+  const rij = (o.match(/<tr><td>([0-9a-f]{8})<\/td>.*?<\/tr>/) || [''])[0], cellen = [...rij.matchAll(/<td[^>]*>([^<]*)<\/td>/g)].map(m => m[1]);
+  ok(cellen[0] === r[0].id.slice(0, 8) && cellen[3] === '0.1.17' && +cellen[4] === 3 && +cellen[5] === 1, 'gebruik over de hele looptijd per installatie: ' + cellen.join(' · '));
   if (process.env.SHOTS) fs.writeFileSync(path.join(process.env.SHOTS, 'overzicht.html'), o.replace('../site.css', base + '/site.css'));
   php.kill(); fs.rmSync(tmp, { recursive: true, force: true });
   console.log(failed ? failed + ' mislukt' : 'Alles geslaagd'); process.exit(failed ? 1 : 0);
