@@ -164,7 +164,18 @@ const HttpDB = {
   },
   async del(s, k) { return this.call('DELETE', (this.blob(s) ? 'blob/' : 'store/') + s + '/' + encodeURIComponent(k)); },
 };
-const DB = document.documentElement.dataset.store === 'http' ? HttpDB : IdbDB;
+/** Alleen voor de losse demo: alles in het geheugen, voor als de browser geen opslag geeft (bijvoorbeeld een bestand dat je dubbelklikt in Safari). */
+const MemDB = {
+  mem: true, keyed: new Set(['libs', 'items', 'spaces', 'cols']), s: {},
+  st(n) { return this.s[n] || (this.s[n] = new Map()); },
+  async open() {},
+  async all(n) { return [...this.st(n).values()]; },
+  async entries(n) { return [...this.st(n).entries()]; },
+  async get(n, k) { return this.st(n).get(k); },
+  async put(n, v, k) { this.st(n).set(this.keyed.has(n) ? v.id : k, v); },
+  async del(n, k) { this.st(n).delete(k); },
+};
+let DB = document.documentElement.dataset.store === 'http' ? HttpDB : IdbDB;
 
 const state = {
   libs: [], items: [], spaces: [], cols: [],
@@ -1308,9 +1319,11 @@ function runSplash() {
 // ---------- Demo op de website: eigen voorbeeldbeelden laden ----------
 async function loadDemo() {
   try {
-    const names = await (await fetch('voorbeelden/lijst.json')).json();
+    // De losse demo (één HTML-bestand) heeft de beelden er zelf in; de demo op de website haalt ze op.
+    const inline = Array.isArray(window.COLLECTOR_DEMO_BEELDEN) ? window.COLLECTOR_DEMO_BEELDEN : null;
+    const names = inline ? inline.map(b => b.name) : await (await fetch('voorbeelden/lijst.json')).json();
     for (const name of names) {
-      const blob = await (await fetch('voorbeelden/' + encodeURIComponent(name))).blob();
+      const blob = await (await fetch(inline ? inline.find(b => b.name === name).src : 'voorbeelden/' + encodeURIComponent(name))).blob();
       await addImage(blob, { name, title: name.replace(/\.[a-z0-9]+$/i, '') });
       if (state.items.length === WALL_MIN || state.items.length % 8 === 0) renderAll();
     }
@@ -3099,6 +3112,7 @@ function initSpeeltuin() {
 async function start() {
   try { await DB.open(); }
   catch (e) {
+    if (DEMO) { DB = MemDB; return start(); } // losse demo zonder opslag: dan in het geheugen
     document.body.replaceChildren(h('div', { class: 'empty' }, h('h2', { text: 'Opslag niet beschikbaar' }), h('p', { text: 'Collector bewaart alles in je browser (IndexedDB). In deze browser of privémodus is dat uitgeschakeld.' })));
     return;
   }
@@ -3113,7 +3127,7 @@ async function start() {
   if (meta.gap != null) state.gap = meta.gap; if (meta.radius != null) state.radius = meta.radius; applyLook();
   state.tagsOpen = !!meta.tagsOpen;
   state.modeKeys = !!meta.modeKeys; modeKeyHints();
-  state.sound = meta.sound !== false && !DEMO;
+  state.sound = meta.sound !== false && (!DEMO || Array.isArray(window.COLLECTOR_DEMO_BEELDEN)); // in de losse demo wel geluid, op de website niet
   state.bak = (Array.isArray(meta.bak) ? meta.bak : []).filter(id => state.items.some(i => i.id === id && !i.trashed));
   if (state.spaces.length) { // eenmalig: spaces worden collecties
     const n = await migrateSpaces(state.spaces);
