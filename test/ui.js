@@ -227,7 +227,10 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
     const t1 = +(await p.textContent('#nav .nav-item:has-text("Prullenbak") .count')), gat = await opBeeld(), voor = await indeling();
     const r = await p.$eval('#wall', e => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top }; }), gx = gat.x - r.l, gy = gat.y - r.t;
     const dichtbij = voor.rs.filter(o => o.id !== gat.id).map(o => ({ id: o.id, d: Math.hypot(o.x - gx, o.y - gy) })).sort((a, b) => a.d - b.d).slice(0, 3);
-    await p.keyboard.press('x'); await p.waitForTimeout(1600);
+    await p.evaluate(() => { window.__crt = []; const t0 = performance.now(); const tick = () => { const el = document.querySelector('.wtile.crt img'); if (el) window.__crt.push([Math.round(performance.now() - t0), getComputedStyle(el).transform]); if (performance.now() - t0 < 700) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+    await p.keyboard.press('x'); await p.waitForTimeout(220); await shot('x-beeldbuis'); await p.waitForTimeout(1380);
+    const crt = await p.evaluate(() => window.__crt.map(([t, m]) => { const v = (m.match(/matrix\(([^)]+)\)/) || [, '1,0,0,1'])[1].split(',').map(Number); return [t, v[0], v[3]]; }));
+    ok(crt.some(([, sx, sy]) => sx > 0.8 && sy < 0.06) && crt.some(([, sx, sy]) => sx < 0.1 && sy < 0.06), 'weggooien: het beeld gaat uit als een oude beeldbuis (eerst een streep, dan een punt)');
     const na = await indeling();
     const naar = dichtbij.map(o => { const m = na.rs.filter(x => x.id === o.id).map(x => Math.hypot(x.x - gx, x.y - gy)); return m.length ? o.d - Math.min(...m) : 0; });
     ok(Math.max(...naar) > 15 && na.overlap < 0.03, 'na weggooien schuiven de buren naar het gat (' + naar.map(Math.round).join(', ') + ' px dichterbij) zonder te overlappen');
@@ -339,6 +342,11 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
     await shot('tijdfilter');
     await p.click('#nav .nav-item.when[data-when="maand"]'); await p.waitForTimeout(400);
     ok(await zichtbaar() === alles, 'nog een keer klikken zet het filter weer uit');
+  }
+  { // geluid: staat aan, is uit te zetten, en speelt zonder fouten
+    await p.click('#btnSettings'); await p.waitForSelector('#setSound');
+    ok(await p.isChecked('#setSound'), 'Instellingen > Geluid staat aan');
+    await p.uncheck('#setSound'); await p.check('#setSound'); await p.click('#dlg >> text=Sluiten');
   }
   ok(errs.length === 0, errs.length ? 'fouten: ' + errs.slice(0, 3).join(' / ') : 'geen fouten in de pagina');
   await browser.close(); await srv.close(); fs.rmSync(tmp, { recursive: true, force: true });

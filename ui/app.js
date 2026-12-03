@@ -57,6 +57,37 @@ function logError(text) {
 addEventListener('error', e => logError('Fout in de interface: ' + (e.error && e.error.stack || e.message)));
 addEventListener('unhandledrejection', e => logError('Fout in de interface: ' + (e.reason && e.reason.stack || e.reason)));
 function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+// ---------- Geluid: kleine, zachte geluidjes, in de app zelf gemaakt (geen bestanden). Uit te zetten in Instellingen. ----------
+const sfx = (() => {
+  let ac = null, last = {};
+  const ctx = () => { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ac = new A(); } if (ac.state === 'suspended') ac.resume().catch(() => {}); return ac; };
+  // één toon: frequentie (of glijdend van f naar f2), duur, volume, golfvorm
+  const tone = (a, t, f, f2, dur, vol, type = 'sine') => {
+    const o = a.createOscillator(), g = a.createGain(); o.type = type;
+    o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+  };
+  const noise = (a, t, dur, vol, freq) => {
+    const b = a.createBuffer(1, Math.ceil(a.sampleRate * dur), a.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+    const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); src.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.8;
+    g.gain.value = vol; src.connect(f).connect(g).connect(a.destination); src.start(t);
+  };
+  const play = {
+    add: (a, t) => { tone(a, t, 520, 0, 0.16, 0.05, 'triangle'); tone(a, t + 0.07, 780, 0, 0.22, 0.04, 'triangle'); },          // zacht omhoog: er komt iets bij
+    remove: (a, t) => { tone(a, t, 900, 60, 0.32, 0.045, 'sawtooth'); noise(a, t, 0.12, 0.05, 2400); tone(a, t + 0.3, 1800, 0, 0.05, 0.02); }, // oude tv die uitgaat
+    collect: (a, t) => { noise(a, t, 0.18, 0.05, 900); tone(a, t + 0.12, 660, 990, 0.12, 0.03, 'sine'); },            // zoef, en tik in de bak
+    like: (a, t) => { tone(a, t, 880, 0, 0.5, 0.035); tone(a, t + 0.06, 1320, 0, 0.6, 0.025); },                       // belletje
+    pop: (a, t) => { tone(a, t, 380, 120, 0.09, 0.05, 'sine'); },                                                       // plopje
+    empty: (a, t, n = 8) => { for (let i = 0; i < n; i++) tone(a, t + i * 0.055, 420 + Math.random() * 260, 110, 0.08, 0.04); },
+  };
+  return (kind, n) => {
+    if (state.sound === false || !play[kind]) return;
+    const now = performance.now(); if (now - (last[kind] || 0) < 60) return; last[kind] = now; // geen stapel geluid bij veel tegelijk
+    try { const a = ctx(); if (a) play[kind](a, a.currentTime + 0.01, n); } catch (e) { /* geen geluid: dan niet */ }
+  };
+})();
 function download(blob, name) {
   const a = h('a', { href: URL.createObjectURL(blob), download: name });
   document.body.append(a); a.click(); a.remove();
@@ -160,7 +191,7 @@ function blobUrl(kind, id) {
 function dropUrls(id) {
   for (const m of [urls.thumb, urls.full]) { const p = m.get(id); if (p) p.then(u => u && URL.revokeObjectURL(u)); m.delete(id); }
 }
-const saveMeta = () => DB.put('meta', { libId: state.libId, size3: state.size, gap: state.gap, radius: state.radius, bak: state.bak, tagsOpen: state.tagsOpen, sort: state.sort, ai: AI.on, modeKeys: state.modeKeys }, 'settings');
+const saveMeta = () => DB.put('meta', { libId: state.libId, size3: state.size, gap: state.gap, radius: state.radius, bak: state.bak, tagsOpen: state.tagsOpen, sort: state.sort, ai: AI.on, modeKeys: state.modeKeys, sound: state.sound !== false }, 'settings');
 const libItems = () => state.items.filter(i => i.lib === state.libId && !i.trashed);
 const trashItems = () => state.items.filter(i => i.lib === state.libId && i.trashed);
 const libCols = () => state.cols.filter(c => c.lib === state.libId);
@@ -457,6 +488,7 @@ async function ingest(dt) {
 function afterAdd(items, at) {
   dupIndex();
   if (!items.length) return;
+  sfx('add');
   toast(items.length === 1 ? 'Toegevoegd' : items.length + ' items toegevoegd');
   wall.at = at || null; // de wand legt nieuwe beelden waar je ze losliet, anders midden in beeld
   renderAll();
@@ -886,6 +918,7 @@ function colMenu(anchor, ids) {
     for (const id of ids) { const it = state.items.find(i => i.id === id); if (it && !(it.cols || []).includes(c.id)) { it.cols = [...(it.cols || []), c.id]; await DB.put('items', it); } }
     state.selected.clear(); toast((ids.length === 1 ? 'Item' : ids.length + ' items') + ' in "' + c.name + '" gezet');
     if (detailId != null) { renderSide(); openDetail(detailId); } else renderAll();
+    colPulse(c);
   };
   openMenu(anchor, [{ head: 'Naar collectie' }, ...libCols().map(c => ({ label: c.name, run: () => put(c) })), libCols().length ? '-' : null,
     { label: 'Nieuwe collectie', run: async () => { const c = await newCol(); if (c) put(c); } }].filter(Boolean));
@@ -915,6 +948,7 @@ async function bulkDelete() {
 async function emptyTrash() {
   const its = trashItems();
   if (!await dialog({ title: 'Prullenbak legen?', text: nItems(its.length) + ' verdwijnen definitief, ook uit je collecties.', ok: 'Legen' })) return;
+  await popAway([...document.querySelectorAll('#grid .card, .wtile')].filter(el => its.some(i => i.id === el.dataset.id)));
   for (const it of its) await purgeItem(it);
   state.selected.clear(); renderAll();
 }
@@ -1367,6 +1401,7 @@ function itemMenu(e, id) {
     const inAll = its.every(it => (it.cols || []).includes(c.id));
     const row = colRow(c, false, async () => {
       for (const it of its) { it.cols = inAll ? (it.cols || []).filter(x => x !== c.id) : [...new Set([...(it.cols || []), c.id])]; await DB.put('items', it); }
+      if (!inAll) colPulse(c);
       after(n + (inAll ? ' uit "' : ' in "') + c.name + (inAll ? '" gehaald' : '" gezet'));
     });
     row.classList.toggle('on', inAll); row.removeAttribute('data-drop');
@@ -1458,10 +1493,20 @@ function closeRedo() { redo.cur = null; $('#redo').hidden = true; $('#redo').rep
 // Een collectie bewaart naast de leden (item.cols) ook een vrije indeling: nodes (beelden en notities) en een camera.
 /** Zet items in de collectie (lidmaatschap). */
 async function addToCol(c, ids) {
+  let n = 0;
   for (const id of ids) {
     const it = state.items.find(i => i.id === id);
-    if (it && !(it.cols || []).includes(c.id)) { it.cols = [...(it.cols || []), c.id]; await DB.put('items', it); }
+    if (it && !(it.cols || []).includes(c.id)) { it.cols = [...(it.cols || []), c.id]; await DB.put('items', it); n++; }
   }
+  if (n) colPulse(c);
+}
+/** Er komt iets in een collectie: de collectie in de zijbalk veert even op, met een tikje. */
+function colPulse(c) {
+  sfx('collect');
+  if (calm.matches) return;
+  setTimeout(() => { const row = document.querySelector('#nav .colrow[data-drop="col:' + c.id + '"]'); if (!row) return;
+    row.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05)', offset: 0.3 }, { transform: 'scale(0.98)', offset: 0.65 }, { transform: 'scale(1)' }], { duration: 480, easing: 'ease-out' });
+    const strip = row.querySelector('.colstrip'); if (strip) strip.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-4px) rotate(-3deg)', offset: 0.35 }, { transform: 'translateY(0)' }], { duration: 480, easing: 'cubic-bezier(.3,.7,.2,1)' }); }, 120);
 }
 /** Houd het canvas gelijk aan de collectie: wat er niet meer in zit eruit, nieuwe leden onderaan erbij. */
 function syncCanvas(c) {
@@ -1836,13 +1881,31 @@ async function trashIds(ids) {
   if (detailId != null) closeDetail(); else renderAll();
   if (before) slideIn(before);
 }
-/** Het beeld krimpt weg voordat het verdwijnt. */
+/** Weggooien: het beeld gaat uit als een oude beeldbuis. Eerst samengeknepen tot een felle streep, dan tot een punt. */
 function shrinkAway(ids) {
-  if (calm.matches) return Promise.resolve();
   const els = [...document.querySelectorAll('.wtile, #grid .card')].filter(el => ids.has(el.dataset.id));
   if (!els.length) return Promise.resolve();
-  els.forEach(el => el.classList.add('gone'));
-  return new Promise(r => setTimeout(r, 250));
+  sfx('remove');
+  if (calm.matches) return Promise.resolve();
+  for (const el of els) {
+    el.classList.add('crt');
+    const t = el.querySelector('img, .linkcard, .ph') || el;
+    t.animate([
+      { transform: 'scale(1, 1)', filter: 'saturate(1) contrast(1)', opacity: 1 },
+      { transform: 'scale(1.03, 0.02)', filter: 'saturate(2.2) contrast(1.6)', opacity: 1, offset: 0.42 },
+      { transform: 'scale(0.02, 0.02)', filter: 'saturate(2.6) contrast(2) brightness(.7)', opacity: 1, offset: 0.78 },
+      { transform: 'scale(0, 0)', filter: 'brightness(.6)', opacity: 0 }], { duration: 460, easing: 'cubic-bezier(.6,0,.4,1)', fill: 'forwards' });
+  }
+  return new Promise(r => setTimeout(r, 470));
+}
+/** Prullenbak legen: alles popt nog één keer op en verdwijnt, de een na de ander. */
+function popAway(els) {
+  if (!els.length) return Promise.resolve();
+  sfx('empty', Math.min(12, els.length));
+  if (calm.matches) return Promise.resolve();
+  els.forEach((el, i) => el.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.12)', opacity: 1, offset: 0.35 }, { transform: 'scale(0)', opacity: 0 }],
+    { duration: 320, delay: Math.min(i, 24) * 35, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' }));
+  return new Promise(r => setTimeout(r, 340 + Math.min(els.length - 1, 24) * 35));
 }
 const cardRects = () => new Map([...document.querySelectorAll('#grid .card')].map(el => [el.dataset.id, el.getBoundingClientRect()]));
 /** In het raster schuiven de andere beelden naar hun nieuwe plek in plaats van te verspringen. */
@@ -1923,7 +1986,7 @@ async function toggleLike(id) {
   const it = state.items.find(i => i.id === id); if (!it) return;
   it.liked = !it.liked; await DB.put('items', it);
   for (const el of document.querySelectorAll('.card[data-id="' + id + '"] .heart, .wtile[data-id="' + id + '"] .heart')) { el.classList.toggle('on', it.liked); if (it.liked) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
-  if (it.liked) { ripple(id); heartFloat(id); }
+  if (it.liked) { ripple(id); heartFloat(id); sfx('like'); }
   const hb = document.querySelector('.detail-panel .like[data-id="' + id + '"]'); if (hb) { hb.classList.toggle('on', it.liked); hb.setAttribute('aria-pressed', it.liked ? 'true' : 'false'); }
   if (state.view.kind === 'liked' && detailId == null) renderGrid();
   renderSide();
@@ -2517,7 +2580,7 @@ function collect(ids) {
   const fresh = ids.filter(id => !state.bak.includes(id));
   if (!fresh.length) { state.bak = state.bak.filter(id => !ids.includes(id)); toast(ids.length === 1 ? 'Uit je verzameling gehaald' : ids.length + ' uit je verzameling gehaald'); }
   else {
-    $('#bak').hidden = false;
+    $('#bak').hidden = false; sfx('collect');
     for (const id of fresh) flyToBak(id);
     state.bak.push(...fresh);
   }
@@ -2748,6 +2811,8 @@ function openSettings() {
       msg, h('div', { class: 'set-actions' }, go)));
     say();
   }
+  { const box = h('input', { type: 'checkbox', id: 'setSound', checked: state.sound !== false, onchange: e => { state.sound = e.target.checked; saveMeta(); if (state.sound) sfx('like'); } });
+    body.append(row('Geluid', h('p', { class: 'set-help', style: { margin: 0 }, text: 'Zachte geluidjes bij toevoegen, weggooien, verzamelen en een hartje.' }), h('label', { class: 'set-check' }, box, ' Geluid aan'))); }
   if (app && app.telling) {
     const box = h('input', { type: 'checkbox', id: 'setTelling' }), code = h('p', { class: 'set-help' });
     const show = st => { box.checked = st.aan; code.textContent = st.id ? 'Anonieme code van deze installatie: ' + st.id.slice(0, 8) + '. Noem die als je wilt dat de gegevens gewist worden.' : ''; };
@@ -3048,6 +3113,7 @@ async function start() {
   if (meta.gap != null) state.gap = meta.gap; if (meta.radius != null) state.radius = meta.radius; applyLook();
   state.tagsOpen = !!meta.tagsOpen;
   state.modeKeys = !!meta.modeKeys; modeKeyHints();
+  state.sound = meta.sound !== false && !DEMO;
   state.bak = (Array.isArray(meta.bak) ? meta.bak : []).filter(id => state.items.some(i => i.id === id && !i.trashed));
   if (state.spaces.length) { // eenmalig: spaces worden collecties
     const n = await migrateSpaces(state.spaces);
