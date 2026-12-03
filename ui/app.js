@@ -3127,7 +3127,7 @@ async function start() {
   if (meta.gap != null) state.gap = meta.gap; if (meta.radius != null) state.radius = meta.radius; applyLook();
   state.tagsOpen = !!meta.tagsOpen;
   state.modeKeys = !!meta.modeKeys; modeKeyHints();
-  state.sound = meta.sound !== false && (!DEMO || Array.isArray(window.COLLECTOR_DEMO_BEELDEN)); // in de losse demo wel geluid, op de website niet
+  state.sound = meta.sound !== false; // ook in de webversie, voor de volledige ervaring (de browser speelt pas na de eerste klik of toets)
   state.bak = (Array.isArray(meta.bak) ? meta.bak : []).filter(id => state.items.some(i => i.id === id && !i.trashed));
   if (state.spaces.length) { // eenmalig: spaces worden collecties
     const n = await migrateSpaces(state.spaces);
