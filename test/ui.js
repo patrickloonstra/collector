@@ -114,6 +114,17 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   await p.hover('.bak-fan'); await p.waitForTimeout(450);
   const w1 = (await p.$eval('.bak-fan', e => e.getBoundingClientRect().width));
   ok(w1 > w0 * 1.25 && await p.isVisible('.bak-actions'), 'eroverheen bewegen vergroot de waaier (' + Math.round(w0) + ' → ' + Math.round(w1) + ' px) en toont de acties');
+  { // de kaart onder de muis popt op; klikken toont het beeld groot en haalt het niet uit de bak
+    const kaart = await p.$$('.bak-card'), r = await kaart[1].boundingBox();
+    await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 3 }); await p.waitForTimeout(250);
+    const lift = await p.$$eval('.bak-card', e => e.map(c => +getComputedStyle(c).getPropertyValue('--lift') || 0));
+    const voor = await p.textContent('.bak-count');
+    await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); await p.waitForTimeout(450);
+    const groot = await p.isVisible('#ql'); await shot('4b-waaier-groot');
+    ok(lift[1] > 0.8 && Math.max(...lift.filter((_, i) => i !== 1)) < lift[1], 'de kaart onder de muis popt op (zoals het Dock)');
+    ok(groot && (await p.textContent('.bak-count')) === voor, 'klikken op een kaart toont het beeld groot; hij blijft in de verzameling');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.hover('.bak-fan'); await p.waitForTimeout(350);
+  }
   await shot('4-waaier-open');
   await p.click('.bak-btn.primary'); await p.fill('#dlg input', 'Najaar'); await p.click('#dlg button.primary'); await p.waitForTimeout(700);
   ok((await p.textContent('#filters h1')) === 'Najaar' && await p.$eval('#bak', e => e.hidden), 'Nieuwe collectie: de verzameling wordt de collectie "Najaar" en de bak is leeg');

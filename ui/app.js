@@ -74,13 +74,14 @@ const sfx = (() => {
     const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); src.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.8;
     g.gain.value = vol; src.connect(f).connect(g).connect(a.destination); src.start(t);
   };
+  // Bewust heel zacht en rond: alleen zuivere tonen (sinus), geen ruis of scherpe golfvormen.
   const play = {
-    add: (a, t) => { tone(a, t, 520, 0, 0.16, 0.05, 'triangle'); tone(a, t + 0.07, 780, 0, 0.22, 0.04, 'triangle'); },          // zacht omhoog: er komt iets bij
-    remove: (a, t) => { tone(a, t, 900, 60, 0.32, 0.045, 'sawtooth'); noise(a, t, 0.12, 0.05, 2400); tone(a, t + 0.3, 1800, 0, 0.05, 0.02); }, // oude tv die uitgaat
-    collect: (a, t) => { noise(a, t, 0.18, 0.05, 900); tone(a, t + 0.12, 660, 990, 0.12, 0.03, 'sine'); },            // zoef, en tik in de bak
-    like: (a, t) => { tone(a, t, 880, 0, 0.5, 0.035); tone(a, t + 0.06, 1320, 0, 0.6, 0.025); },                       // belletje
-    pop: (a, t) => { tone(a, t, 380, 120, 0.09, 0.05, 'sine'); },                                                       // plopje
-    empty: (a, t, n = 8) => { for (let i = 0; i < n; i++) tone(a, t + i * 0.055, 420 + Math.random() * 260, 110, 0.08, 0.04); },
+    add: (a, t) => { tone(a, t, 660, 0, 0.12, 0.014); tone(a, t + 0.06, 990, 0, 0.16, 0.009); },     // zacht omhoog: er komt iets bij
+    remove: (a, t) => { tone(a, t, 520, 90, 0.24, 0.016); tone(a, t + 0.22, 1600, 0, 0.03, 0.004); }, // zakt weg, met een klein tikje: de beeldbuis gaat uit
+    collect: (a, t) => { tone(a, t, 700, 1050, 0.1, 0.01); },                                          // licht omhoog: in de bak
+    like: (a, t) => { tone(a, t, 1175, 0, 0.35, 0.01); tone(a, t + 0.05, 1760, 0, 0.4, 0.006); },     // belletje in de verte
+    pop: (a, t) => { tone(a, t, 420, 160, 0.07, 0.012); },
+    empty: (a, t, n = 8) => { for (let i = 0; i < n; i++) tone(a, t + i * 0.06, 380 + Math.random() * 200, 140, 0.07, 0.01); },
   };
   return (kind, n) => {
     if (state.sound === false || !play[kind]) return;
@@ -2599,18 +2600,32 @@ function collect(ids) {
   }
   saveMeta(); setTimeout(renderBak, fresh.length && !calm.matches ? 380 : 0);
 }
+let bakScroll = 0;
 function renderBak() {
   const el = $('#bak');
   state.bak = state.bak.filter(id => state.items.some(i => i.id === id && !i.trashed));
   el.hidden = !state.bak.length || state.view.kind === 'trash';
   if (el.hidden) { el.replaceChildren(); return; }
-  const its = state.bak.map(id => state.items.find(i => i.id === id)), n = its.length, show = its.slice(-7);
-  const fan = h('div', { class: 'bak-fan' }); fan.style.setProperty('--n', show.length);
+  const its = state.bak.map(id => state.items.find(i => i.id === id)), n = its.length, show = its.slice(-60), m = Math.min(7, show.length);
+  // Dicht: de laatste zeven als een waaier. Open (erover bewegen): alle kaarten op een rij, door te scrollen,
+  // en de kaart onder de muis popt op zoals in het Dock. Klikken toont het beeld groot; weghalen doe je in de collectie.
+  const zicht = Math.min(show.length, 8), stap = 44, fan = h('div', { class: 'bak-fan' }), track = h('div', { class: 'bak-track' });
+  fan.style.setProperty('--n', show.length); fan.style.setProperty('--m', m); fan.style.setProperty('--zicht', zicht);
   show.forEach((it, i) => {
-    const t = h('button', { type: 'button', class: 'bak-card', title: 'Klik om uit je verzameling te halen', 'aria-label': 'Haal ' + (it.title || 'beeld') + ' uit je verzameling', onclick: () => { state.bak = state.bak.filter(x => x !== it.id); saveMeta(); renderBak(); } }, visual(it) ? thumbEl(it) : h('span', { class: 'bak-text', text: it.type === 'note' ? 'Aa' : '↗' }));
-    t.style.setProperty('--i', i); t.style.setProperty('--d', Math.abs(i - (show.length - 1) / 2));
-    fan.append(t);
+    const j = i - (show.length - m);
+    const t = h('button', { type: 'button', class: 'bak-card' + (j < 0 ? ' oud' : ''), title: 'Klik om groter te zien', 'aria-label': (it.title || 'Beeld') + ' groter bekijken', onclick: () => quickLook(it.id) }, visual(it) ? thumbEl(it) : h('span', { class: 'bak-text', text: it.type === 'note' ? 'Aa' : '↗' }));
+    t.style.setProperty('--i', i); t.style.setProperty('--j', Math.max(0, j)); t.style.setProperty('--d', Math.abs(i - (show.length - 1) / 2)); t.style.setProperty('--r', ((i % 3) - 1) * 1.6 + 'deg');
+    track.append(t);
   });
+  fan.append(track);
+  const max = Math.max(0, (show.length - zicht) * stap);
+  bakScroll = Math.min(bakScroll, max); if (!el.matches(':hover')) bakScroll = max; // standaard bij de nieuwste
+  const lift = x => { for (const c of track.children) { const r = c.getBoundingClientRect(), d = Math.abs(x - (r.left + r.width / 2)); c.style.setProperty('--lift', Math.max(0, 1 - d / 110).toFixed(3)); } };
+  const zet = () => track.style.setProperty('--s', bakScroll + 'px');
+  fan.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); bakScroll = clamp(bakScroll + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY), 0, max); zet(); lift(e.clientX); }, { passive: false });
+  fan.addEventListener('pointermove', e => lift(e.clientX));
+  fan.addEventListener('pointerleave', () => { for (const c of track.children) c.style.setProperty('--lift', 0); });
+  zet();
   const done = msg => { state.bak = []; saveMeta(); if (msg) toast(msg); };
   const ids = () => state.bak.slice();
   const act = (label, run, primary) => h('button', { type: 'button', class: 'bak-btn' + (primary ? ' primary' : ''), onclick: run }, label);

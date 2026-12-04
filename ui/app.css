@@ -504,8 +504,10 @@ body.dragging .nav-item[data-drop] { outline: 1px dashed var(--line-strong); out
 .ghost { position: fixed; z-index: 95; object-fit: cover; border-radius: 8px; pointer-events: none; box-shadow: 0 12px 34px rgba(0,0,0,.3); }
 .bak { position: absolute; left: 22px; bottom: 16px; z-index: 7; display: flex; align-items: flex-end; gap: 14px; padding: 8px; border-radius: 22px; transition: background .2s, box-shadow .2s, padding .2s; }
 .bak-fan { position: relative; width: 96px; height: 70px; transition: width .28s cubic-bezier(.2,.8,.2,1), height .28s cubic-bezier(.2,.8,.2,1); }
+.bak-track { position: absolute; inset: 0; transform: translateX(0); transition: transform .18s ease-out; }
 .bak-card { position: absolute; left: 22px; bottom: 4px; width: 52px; height: 62px; padding: 0; border: 2px solid #fff; border-radius: 7px; overflow: hidden; background: var(--side); box-shadow: 0 4px 14px rgba(0,0,0,.22); transform-origin: 50% 120%; cursor: pointer;
-  transform: rotate(calc((var(--i) - (var(--n) - 1) / 2) * 9deg)); transition: transform .28s cubic-bezier(.2,.8,.2,1), width .28s, height .28s, left .28s; }
+  transform: rotate(calc((var(--j) - (var(--m) - 1) / 2) * 9deg)); transition: transform .28s cubic-bezier(.2,.8,.2,1), width .28s, height .28s, left .28s, opacity .2s; }
+.bak:not(:hover):not(:focus-within) .bak-card.oud { opacity: 0; pointer-events: none; }
 .bak-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .bak-text { display: grid; place-items: center; width: 100%; height: 100%; font-weight: 600; color: var(--muted); }
 .bak-count { position: absolute; left: 86px; top: 2px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 12px; font-weight: 600; display: grid; place-items: center; }
@@ -516,9 +518,10 @@ body.dragging .nav-item[data-drop] { outline: 1px dashed var(--line-strong); out
 .bak-btn:hover { border-color: var(--ink); }
 .bak-btn.primary { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .bak:hover, .bak:focus-within { background: color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); box-shadow: var(--shadow); padding: 14px 16px 12px 12px; }
-.bak:hover .bak-fan, .bak:focus-within .bak-fan { width: calc(40px + var(--n) * 44px); height: 104px; }
-.bak:hover .bak-card, .bak:focus-within .bak-card { width: 72px; height: 88px; left: calc(4px + var(--i) * 44px); transform: rotate(calc((var(--i) - (var(--n) - 1) / 2) * 3deg)) translateY(calc(var(--d) * 3px)); }
-.bak:hover .bak-card:hover, .bak:focus-within .bak-card:hover { transform: translateY(-10px) scale(1.06); z-index: 3; }
+.bak:hover .bak-fan, .bak:focus-within .bak-fan { width: calc(40px + var(--zicht) * 44px); height: 104px; clip-path: inset(-60px -4px -12px -4px); }
+.bak:hover .bak-track, .bak:focus-within .bak-track { transform: translateX(calc(var(--s, 0px) * -1)); }
+.bak:hover .bak-card, .bak:focus-within .bak-card { width: 72px; height: 88px; left: calc(4px + var(--i) * 44px); z-index: calc(1 + round(var(--lift, 0) * 10));
+  transform: translateY(calc(var(--lift, 0) * -16px)) scale(calc(1 + var(--lift, 0) * .1)) rotate(calc((1 - var(--lift, 0)) * var(--r, 0deg))); transition: transform .14s ease-out, width .28s, height .28s, left .28s; }
 .bak:hover .bak-actions, .bak:focus-within .bak-actions { display: flex; }
 .bak:hover .bak-count, .bak:focus-within .bak-count { display: none; }
 
