@@ -24,6 +24,10 @@ elke maand iets nieuws bij, zodat zichtbaar is dat Collector leeft. Bovenaan wat
 
 ## Ideeën voor later (groter)
 
+Besluit (december 2026): eerst focus op het product. Uitnodigen bouwen we pas als we in het overzicht zien dat mensen Collector uit zichzelf doorsturen. Een betaalde versie komt daarna, waarschijnlijk met een back-up van je collectie op onze eigen hosting.
+
+- [ ] **Betaalde versie: back-up van je collectie.** Je bibliotheek (beelden, collecties, tags) automatisch versleuteld bewaard op onze server, terug te zetten op een andere Mac. De gratis versie blijft volledig bruikbaar; je eigen map is en blijft je eerste back-up.
+
 - [ ] **Merch in de app.** Collector-spullen (poster, tas, notitieboek met het logo of het krabbelpatroon) te bestellen vanuit de app, bijvoorbeeld via een print-on-demand dienst. Rustig aanbieden, niet als reclame.
 - [ ] **Minder standaard ontwerp.** Meer eigen karakter in de app, zoals de foto-deel-app van Retro dat doet: eigen vormen, kleuren en details in plaats van gangbare knoppen en panelen.
 - [ ] **Anderen uitnodigen.** Iedereen krijgt een eigen uitnodigingslink; bij 7 mensen die Collector via jouw link gaan gebruiken krijg je een jaar Pro (of iets vergelijkbaars). Vraagt een centrale database (kan in SQLite op de eigen hosting, zoals de Bouwtool al doet) en een idee van wat "Pro" is.
