@@ -1,6 +1,6 @@
 'use strict';
 /** De Mac-app: start de lokale motor en toont de interface in een venster. */
-const { app, BrowserWindow, dialog, shell, ipcMain, Menu } = require('electron');
+const { app, BrowserWindow, dialog, shell, ipcMain, Menu, net } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { start } = require('../server/server');
@@ -48,7 +48,7 @@ async function boot() {
   const cache = path.join(app.getPath('userData'), 'Collector-miniaturen');
   for (;;) {
     try {
-      server = await start({ library, cache, port: SMOKE ? 0 : 4317, onInfo: info, onLog: log });
+      server = await start({ library, cache, port: SMOKE ? 0 : 4317, onInfo: info, onLog: log, fetch: (u, o) => net.fetch(u, o) }); // net volgt de proxy-instellingen van de Mac
       break;
     } catch (e) {
       if (e.code === 'EADDRINUSE') { server = await start({ library, cache, port: 0, onInfo: info, onLog: log }); break; }

@@ -94,6 +94,9 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) failed+
   const get = async (url, init) => (await fetch(srv.url + url, init)).status;
   ok(await get('api/store/items', { headers: { Origin: 'https://kwaad.example' } }) === 403, 'andere website mag de API niet lezen');
   ok(await get('api/store/items/x', { method: 'DELETE' }) === 403, 'schrijven zonder eigen kenmerk wordt geweigerd');
+  const museum = u => get('api/museum', { method: 'POST', headers: { 'X-Collector': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ url: u }) });
+  ok(await museum('https://kwaad.example/x.jpg') === 403 && await museum('http://www.artic.edu/iiif/x.jpg') === 403 && await museum('file:///etc/passwd') === 403, 'voorbeelden ophalen kan alleen bij de musea, via https');
+  ok(await get('api/museum', { method: 'POST', body: JSON.stringify({ url: 'https://www.artic.edu/x.jpg' }) }) === 403, 'en niet zonder het eigen kenmerk van de interface');
   ok(await get('api/raw/..%2Fcollector.json') === 404 && await get('..%2F..%2Fpackage.json') === 404, 'geen toegang tot bestanden buiten de map');
   ok(await get('api/blob/fulls/..%2F..%2Fx') === 404, 'ongeldig id wordt geweigerd');
 

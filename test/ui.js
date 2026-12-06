@@ -194,6 +194,18 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   await p.click('#nav >> text=Prullenbak'); await p.waitForSelector('.card'); await p.click('.card >> nth=0'); await p.click('.card >> nth=1'); await p.click('#selbar >> text=Terugzetten'); await p.waitForTimeout(400);
   ok(+(await p.textContent('#nav .nav-item:has-text("Prullenbak") .count')) === t0, 'en uit de prullenbak haal je ze gewoon terug');
   await p.click('#nav >> text=Alles'); await p.click('#mode >> text=Canvas'); await p.waitForSelector('.wtile'); await p.waitForTimeout(300);
+  { // Een hele map toevoegen: alle beelden (ook uit submappen) komen erin, samen in een collectie met de naam van de map
+    const map = path.join(tmp, 'Inspiratie'); fs.mkdirSync(path.join(map, 'Posters'), { recursive: true });
+    fs.writeFileSync(path.join(map, 'eerste.png'), Buffer.from((await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 900; c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#0f7b6c'; x.fillRect(0, 0, 900, 600); x.fillStyle = '#f4efe6'; x.beginPath(); x.arc(300, 300, 180, 0, 7); x.fill(); return c.toDataURL('image/png'); })).split(',')[1], 'base64'));
+    fs.writeFileSync(path.join(map, 'Posters', 'tweede.png'), Buffer.from((await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 600; c.height = 800; const x = c.getContext('2d'); x.fillStyle = '#7a2ea3'; x.fillRect(0, 0, 600, 800); x.fillStyle = '#ffd400'; x.fillRect(80, 520, 440, 160); return c.toDataURL('image/png'); })).split(',')[1], 'base64'));
+    fs.writeFileSync(path.join(map, 'notities.txt'), 'geen beeld');
+    const voor = +(await p.textContent('#nav .nav-item:has-text("Alles") .count'));
+    await p.setInputFiles('#folder', map); await p.waitForSelector('#nav .colrow:has-text("Inspiratie")', { timeout: 20000 }); await p.waitForTimeout(600);
+    const na = +(await p.textContent('#nav .nav-item:has-text("Alles") .count')), inCol = +(await p.textContent('#nav .colrow:has-text("Inspiratie") .count')), melding = await p.textContent('#toasts');
+    ok(na === voor + 2 && inCol === 2 && melding.includes('in de collectie "Inspiratie"') && melding.includes('1 ander bestand'), 'een map toevoegen: 2 beelden (ook uit een submap) in de collectie "Inspiratie", het tekstbestand overgeslagen (' + voor + ' → ' + na + ', in collectie ' + inCol + ', melding: ' + melding.slice(0, 160) + ')');
+    ok(!melding.includes('Toegevoegd'), 'na een map één melding, niet twee');
+    await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove())); await p.waitForTimeout(2200); // de rimpeling van de map laten uitdoven
+  }
   // Een bestand dat geen beeld is: niet stil overslaan, maar zeggen waarom
   await p.setInputFiles('#file', { name: 'filmpje.mp4', mimeType: 'video/mp4', buffer: Buffer.from('geen echte video') }); await p.waitForTimeout(400);
   ok((await p.textContent('#toasts')).includes('filmpje.mp4 is niet toegevoegd: video kan Collector nog niet bewaren'), 'een video geeft een melding in plaats van stil te verdwijnen');
@@ -207,7 +219,7 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   await p.setInputFiles('#file', { name: 'nieuw-geel.png', mimeType: 'image/png', buffer: nieuw });
   await p.waitForSelector('.wall .ripple', { timeout: 5000 }); await shot('9-nieuw-beeld');
   const midden = await p.evaluate(() => {
-    const w = document.querySelector('#wall').getBoundingClientRect(), id = document.querySelector('.wall .ripple').closest('.wtile').dataset.id;
+    const w = document.querySelector('#wall').getBoundingClientRect(), id = document.querySelector('.wtile[aria-label="nieuw geel"]').dataset.id;
     const it = [...document.querySelectorAll('.wtile[data-id="' + id + '"]')].map(t => t.getBoundingClientRect()).map(r => Math.hypot(r.left + r.width / 2 - (w.left + w.width / 2), r.top + r.height / 2 - (w.top + w.height / 2)));
     return { id, afstand: Math.round(Math.min(...it)) };
   });

@@ -38,7 +38,7 @@ let html = fs.readFileSync(path.join(ui, 'index.html'), 'utf8')
   .replace('<html lang="nl">', '<html lang="nl" data-demo>')
   .replaceAll('assets/icon.svg', icon)
   .replace('<link rel="stylesheet" href="app.css">', () => '<style>\n' + css + '\n</style>')
-  .replace('<script src="app.js"></script>', () => '<script>window.COLLECTOR_DEMO_BEELDEN = ' + veilig(JSON.stringify(beelden)) + ';</script>\n<script>\n' + veilig(js) + '\n</script>');
+  .replace('<script src="app.js"></script>', () => '<script>window.COLLECTOR_MUSEA = ' + veilig(fs.readFileSync(path.join(ui, 'voorbeelden-musea.json'), 'utf8')) + ';</script>\n<script>window.COLLECTOR_DEMO_BEELDEN = ' + veilig(JSON.stringify(beelden)) + ';</script>\n<script>\n' + veilig(js) + '\n</script>');
 html = html.replace(/<title>[^<]*<\/title>/, '<title>Collector, lokale demo</title>');
 if (/(href|src)="(app\.|assets\/|voorbeelden\/)/.test(html)) throw new Error('er verwijst nog iets naar een los bestand');
 fs.writeFileSync(out, html);

@@ -13,10 +13,10 @@ elke maand iets nieuws bij, zodat zichtbaar is dat Collector leeft. Bovenaan wat
 ### Tien aanbevelingen voor de versie voor Good Monday (na vergelijking met Atlas, mymind, GatherOS en Snapwell)
 
 1. [ ] Openen zonder gedoe: Apple Developer-account en notariseren, anders een uitleg met schermafbeeldingen direct onder de downloadknop.
-2. [ ] Een hele map erin slepen (nu wordt een map niet herkend): alle beelden uit de map en submappen komen erin. Atlas en Snapwell beginnen met "neem mee wat je al hebt".
-3. [ ] De eerste start niet leeg: kiezen tussen een map binnenhalen, voorbeeldbeelden, of meteen beginnen met slepen.
+2. [x] Een hele map erin slepen (nu wordt een map niet herkend): alle beelden uit de map en submappen komen erin. Atlas en Snapwell beginnen met "neem mee wat je al hebt".
+3. [x] De eerste start niet leeg: kiezen tussen een map binnenhalen, voorbeeldbeelden, of meteen beginnen met slepen.
 4. [ ] Feiten in één oogopslag op de website, zoals Snapwell: wat het kost, geen account, waar je beelden staan, wat er anoniem geteld wordt, welke macOS (vanaf macOS 11, Apple-chip).
-5. [ ] Prijs of cadeau helder: als het een kerstcadeau is, dan gratis voor lezers van Good Monday, zonder de nu niet afgedwongen proefperiode.
+5. [x] Prijs of cadeau helder (gratis; de basisversie blijft altijd gratis): als het een kerstcadeau is, dan gratis voor lezers van Good Monday, zonder de nu niet afgedwongen proefperiode.
 6. [ ] "Nieuw in deze versie" na een update, als kaartje in de app met een link naar Wat is er nieuw. Laat zien dat Collector leeft.
 7. [ ] Feedback sturen vanuit de app (Help-menu en Instellingen): een mailtje met versie en macOS al ingevuld.
 8. [ ] Zoeken op kleur zichtbaar maken (nu alleen via ⌘K); alle vier de concurrenten zetten zoeken op kleur of beschrijving voorop.

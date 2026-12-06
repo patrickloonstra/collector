@@ -39,7 +39,7 @@ fs.writeFileSync(path.join(out, '.htaccess'), '# Nog niet vindbaar voor zoekmach
 
 // demo: de echte interface, zonder het AI-model, met eigen voorbeeldbeelden
 const demo = path.join(out, 'demo');
-for (const f of ['app.js', 'app.css', 'assets']) cp(path.join(root, 'ui', f), path.join(demo, f));
+for (const f of ['app.js', 'app.css', 'assets', 'voorbeelden-musea.json']) cp(path.join(root, 'ui', f), path.join(demo, f));
 fs.writeFileSync(path.join(demo, 'index.html'), fs.readFileSync(path.join(root, 'ui', 'index.html'), 'utf8').replace('<html lang="nl">', '<html lang="nl" data-demo>'));
 const vb = path.join(demo, 'voorbeelden'); fs.mkdirSync(vb);
 execFileSync('python3', ['-I', '-c', `

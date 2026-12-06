@@ -79,6 +79,7 @@ async function start(opts) {
     }
   });
 
+  const MUSEA = new Set(['www.artic.edu', 'openaccess-cdn.clevelandart.org', 'iiif.micr.io', 'images.metmuseum.org']);
   async function api(req, res, url) {
     const parts = url.pathname.split('/').slice(2).map(decodeURIComponent);
     const [what, a, b] = parts, m = req.method;
@@ -137,6 +138,21 @@ async function start(opts) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
       res.write(': ok\n\n'); listeners.add(res); req.on('close', () => listeners.delete(res));
       return;
+    }
+    // Voorbeelden uit open museumcollecties: de motor haalt ze op (niet elk museum staat ophalen vanuit de pagina toe).
+    // Alleen van deze adressen, alleen beelden, hooguit 20 MB.
+    if (what === 'museum' && m === 'POST') {
+      const u = new URL(JSON.parse((await readBody(req)).toString('utf8')).url || '');
+      if (u.protocol !== 'https:' || !MUSEA.has(u.hostname)) throw fail(403, 'geen museumadres');
+      let r;
+      try { r = await (opts.fetch || fetch)(u.href, { headers: { 'User-Agent': 'Collector-app' }, signal: AbortSignal.timeout(30000) }); }
+      catch (e) { throw fail(502, 'museum niet bereikbaar: ' + (e.cause && e.cause.code || e.message)); }
+      const type = (r.headers.get('content-type') || '').split(';')[0];
+      if (!r.ok || !type.startsWith('image/')) throw fail(502, 'museum gaf geen beeld (' + r.status + ')');
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (buf.length > 20e6) throw fail(413, 'te groot');
+      res.writeHead(200, { 'Content-Type': type, 'Content-Length': buf.length, 'Cache-Control': 'no-store' });
+      return res.end(buf);
     }
     if (what === 'optimize' && a && m === 'POST') return json(res, 200, { file: await lib.replaceFull(a, await readBody(req), (req.headers['content-type'] || '').split(';')[0]) });
     if (what === 'log' && m === 'POST') { log((await readBody(req)).toString('utf8').slice(0, 4000)); return json(res, 200, { ok: true }); }

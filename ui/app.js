@@ -414,8 +414,8 @@ async function addImage(blob, meta = {}) {
   try { info = await analyse(blob); } catch (e) { throw Object.assign(new Error('kan dit beeld niet lezen'), { kind: 'decode' }); }
   const item = {
     id: uid(), lib: state.libId, type: 'image',
-    title: meta.title || '', note: '', source: meta.source || '',
-    cols: curCols(), tags: meta.tags || [], auto: autoTags({ palette: info.palette, w: info.w, h: info.h, mime: blob.type, name: meta.name }),
+    title: meta.title || '', note: meta.note || '', source: meta.source || '',
+    cols: meta.cols || curCols(), tags: meta.tags || [], auto: autoTags({ palette: info.palette, w: info.w, h: info.h, mime: blob.type, name: meta.name }),
     palette: info.palette, w: info.w, h: info.h, mime: blob.type, size: blob.size, created: Date.now(),
   };
   if (hash) item.hash = hash;
@@ -465,11 +465,12 @@ function tellUnsupported(files) {
   toast(files.length === 1 ? name + ' is niet toegevoegd: ' + why + '.' : files.length + ' bestanden zijn niet toegevoegd: ' + why + '.', 7000);
   logError('Niet ondersteund, overgeslagen: ' + files.map(f => (f.name || '?') + ' (' + (f.type || 'onbekend type') + ')').join(', '));
 }
-async function addFiles(files, extra) {
+async function addFiles(files, extra, onStep) {
   const all = [...files], imgs = all.filter(f => f.type.startsWith('image/'));
   tellUnsupported(all.filter(f => !f.type.startsWith('image/')));
-  const out = []; let dups = 0;
+  const out = []; let dups = 0, i = 0;
   for (const f of imgs) {
+    if (onStep) onStep(++i, imgs.length);
     try { out.push(await addImage(f, { name: f.name, title: (f.name || '').replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').replace(/^image$/i, ''), ...extra })); }
     catch (e) {
       if (e.kind === 'dup') { dups++; continue; }
@@ -482,8 +483,44 @@ async function addFiles(files, extra) {
   return out;
 }
 /** Verwerkt een drop of plakactie. Geeft de nieuwe items terug. */
+/** Een map (met submappen) die je erin sleept: alle bestanden erin, en de naam van de map. */
+async function readDropped(dt) {
+  const entries = [...(dt.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (!entries.some(e => e.isDirectory)) return null;
+  const files = [], dirs = [];
+  const walk = async e => {
+    if (e.isFile) { if (!/^\./.test(e.name)) files.push(await new Promise((ok, no) => e.file(ok, no))); return; }
+    if (!e.isDirectory) return;
+    const rd = e.createReader();
+    for (;;) { const batch = await new Promise((ok, no) => rd.readEntries(ok, no)); if (!batch.length) break; for (const c of batch) await walk(c); }
+  };
+  for (const e of entries) { if (e.isDirectory) dirs.push(e.name); await walk(e); }
+  return { files, dirs };
+}
+/** Een hele map toevoegen: alle beelden erin (ook uit submappen), samen in een collectie met de naam van de map. */
+async function addFolder(files, name) {
+  const all = [...files], imgs = all.filter(f => f.type.startsWith('image/')), rest = all.length - imgs.length;
+  if (!imgs.length) { toast((name ? 'In "' + name + '"' : 'In deze map') + ' staan geen beelden die Collector kan bewaren.', 6000); return []; }
+  let col = null;
+  if (name && !state.view.id) {
+    col = libCols().find(c => c.name === name);
+    if (!col) { col = { id: uid(), lib: state.libId, name, created: Date.now() }; await DB.put('cols', col); state.cols.push(col); }
+  }
+  const t = progress('Map binnenhalen');
+  const out = await addFiles(imgs, col ? { cols: [col.id] } : {}, (i, n) => t.set(i + ' van ' + n + ' beelden'));
+  t.done();
+  toast(out.length + (out.length === 1 ? ' beeld' : ' beelden') + (col ? ' in de collectie "' + col.name + '"' : ' toegevoegd') + (rest ? '. ' + rest + (rest === 1 ? ' ander bestand' : ' andere bestanden') + ' (geen beeld) overgeslagen.' : '.'), 6000);
+  return out;
+}
+/** Een melding die blijft staan zolang iets bezig is, met de voortgang erin. */
+function progress(label) {
+  const el = h('div', { class: 'toast blijft', text: label + '…' }); $('#toasts').append(el);
+  return { set: txt => { el.textContent = label + ': ' + txt; }, done: () => el.remove() };
+}
 async function ingest(dt) {
   const out = [];
+  const folder = dt.items && dt.items.length ? await readDropped(dt).catch(() => null) : null;
+  if (folder) { out.push(...await addFolder(folder.files, folder.dirs.length === 1 ? folder.dirs[0] : '')); out.quiet = true; return out; } // addFolder meldt zelf al wat er gebeurde
   if (dt.files && dt.files.length) out.push(...await addFiles(dt.files));
   if (!out.length) {
     const html = dt.getData && dt.getData('text/html');
@@ -497,11 +534,11 @@ async function ingest(dt) {
   }
   return out;
 }
-function afterAdd(items, at) {
+function afterAdd(items, at, quiet) {
   dupIndex();
   if (!items.length) return;
   sfx('add');
-  toast(items.length === 1 ? 'Toegevoegd' : items.length + ' items toegevoegd');
+  if (!quiet) toast(items.length === 1 ? 'Toegevoegd' : items.length + ' items toegevoegd');
   wall.at = at || null; // de wand legt nieuwe beelden waar je ze losliet, anders midden in beeld
   renderAll();
   welcome(items);
@@ -534,6 +571,30 @@ async function screenshot() {
 }
 
 // ---------- Voorbeelden ----------
+/** Voorbeelden uit open museumcollecties (rechtenvrij): Rijksmuseum, Art Institute of Chicago, Cleveland Museum of Art.
+ *  De lijst staat in voorbeelden-musea.json; de beelden worden bij het laden opgehaald. Zonder internet: getekende voorbeelden. */
+async function addMuseumSamples() {
+  let list = [];
+  try { list = Array.isArray(window.COLLECTOR_MUSEA) ? window.COLLECTOR_MUSEA : await (await fetch('voorbeelden-musea.json')).json(); } catch (e) { return addSamples(); }
+  // Zonder de motor (webversie, losse demo) kan de pagina alleen musea gebruiken die ophalen vanuit een pagina toestaan.
+  if (!DB.http) list = list.filter(w => !/clevelandart\.org/.test(w.beeld));
+  const t = progress('Voorbeelden uit musea'), out = []; let n = 0;
+  const haal = async w => DB.http ? (await DB.call('POST', 'museum', JSON.stringify({ url: w.beeld }), { 'Content-Type': 'application/json' })).blob() : (await fetch(w.beeld, { mode: 'cors' })).blob();
+  const queue = [...list];
+  await Promise.all([0, 1, 2, 3].map(async () => {
+    for (let w; (w = queue.shift());) {
+      try {
+        const blob = await haal(w); if (!blob.type.startsWith('image/')) continue;
+        out.push(await addImage(blob, { title: w.maker + ', ' + w.titel, name: (w.maker + ' ' + w.titel).replace(/[^\p{L}\p{N} ]+/gu, '').slice(0, 80), source: w.bron, note: w.jaar + ' · ' + w.museum + ' · rechtenvrij (publiek domein)', tags: ['voorbeeld'] }));
+      } catch (e) { if (e && e.kind !== 'dup') logError('Voorbeeld ophalen mislukt: ' + w.bron + ': ' + (e.message || e)); }
+      t.set(++n + ' van ' + list.length);
+    }
+  }));
+  t.done();
+  if (!out.length) return addSamples();
+  afterAdd(out, null, true);
+  toast(out.length + ' werken uit het Rijksmuseum, het Art Institute of Chicago en het Cleveland Museum of Art. Weggooien kan altijd.', 7000);
+}
 async function addSamples() {
   const specs = [
     ['Zonsondergang', 900, 1200, ['#ff7a3d', '#ffd166', '#7b2d5b']],
@@ -893,7 +954,8 @@ function renderGrid() {
       empty.replaceChildren(
         h('h2', { text: 'Begin met verzamelen' }),
         h('p', null, 'Sleep afbeeldingen hierheen, plak met ', h('kbd', { text: 'Ctrl/⌘ V' }), ' of plak een link. Collector haalt de kleuren eruit en zet er automatisch tags op.'),
-        h('div', { class: 'row' }, btn('Bestanden kiezen', () => $('#file').click(), true), btn('Voorbeelden laden', addSamples)));
+        h('div', { class: 'row' }, btn('Map kiezen', () => $('#folder').click(), true), btn('Bestanden kiezen', () => $('#file').click()), btn('Voorbeelden uit musea', addMuseumSamples)),
+        h('p', { class: 'fine', text: 'Een map wordt een collectie met dezelfde naam. De voorbeelden zijn rechtenvrije werken uit het Rijksmuseum, het Art Institute of Chicago en het Cleveland Museum of Art, van Mondriaan en Kandinsky tot Klee en Hokusai.' }));
     } else say('Niets gevonden', 'Geen items die bij dit filter passen.', btn('Filters wissen', () => { state.q = ''; state.color = null; $('#q').value = ''; setView({ kind: 'all' }); }));
   }
   renderSelbar();
@@ -1343,9 +1405,12 @@ function openOnboarding() {
       app ? h('div', { class: 'ob-row' }, h('button', { type: 'button', class: 'btn small', onclick: async () => { if (await app.chooseLibrary()) { DB.info = await (await DB.call('GET', 'info')).json(); $('#obPath').textContent = DB.info.library; } } }, 'Kies een andere map…'), h('span', { class: 'set-help', text: 'Later wijzigen kan altijd in Instellingen.' })) : null],
     () => [h('h2', { text: 'Drie toetsen' }), h('p', { text: 'Beweeg over een beeld en druk op een toets.' }),
       h('div', { class: 'ob-keys' }, key('L', 'Love', 'Zet een hartje. Je favorieten staan apart.'), key('C', 'Collect', 'Het beeld vliegt naar je verzameling linksonder. Daar maak je er een collectie van.'), key('␣', 'Spatie', 'Bekijk het beeld groot, zonder iets te openen.'))],
-    () => [h('h2', { text: 'Begin met verzamelen' }),
-      h('p', { text: 'Sleep beelden in dit venster, plak ze met ⌘V, of zet ze in de map Beelden. Met de browserextensie bewaar je een beeld vanaf elke website met ⌥-klik.' }),
-      h('div', { class: 'ob-row' }, h('button', { type: 'button', class: 'btn primary', onclick: () => { done(); $('#file').click(); } }, 'Bestanden kiezen'), h('button', { type: 'button', class: 'btn', onclick: () => { done(); addSamples(); } }, 'Eerst voorbeelden bekijken'))],
+    () => [h('h2', { text: 'Hoe wil je beginnen?' }),
+      h('p', { text: 'Neem je eigen beelden mee: sleep een map of losse beelden in dit venster, of kies ze hieronder. Een map wordt een collectie met dezelfde naam. Of begin met voorbeelden uit musea, van Mondriaan en Kandinsky tot Klee en Hokusai.' }),
+      h('div', { class: 'ob-row' },
+        h('button', { type: 'button', class: 'btn primary', onclick: () => { done(); $('#folder').click(); } }, 'Map kiezen'),
+        h('button', { type: 'button', class: 'btn', onclick: () => { done(); $('#file').click(); } }, 'Bestanden kiezen'),
+        h('button', { type: 'button', class: 'btn', onclick: () => { done(); addMuseumSamples(); } }, 'Voorbeelden uit musea'))],
   ];
   const done = () => { box.hidden = true; box.replaceChildren(); if (app && app.setOnboarded) app.setOnboarded(); adoptNew(); renderAll(); };
   const draw = () => {
@@ -2761,7 +2826,7 @@ async function adoptNew() {
   finally { adopting = false; }
 }
 const DEMO = document.documentElement.dataset.demo !== undefined; // de demo op de website: voorbeeldbeelden, geen AI-model
-const SHOP = 'https://dev.patrickloonstra.nl/collector/#kopen';
+const SHOP = 'https://patrickloonstra.nl'; // 'Stuur een idee' in Instellingen (gratis tijdens de testperiode; de basisversie blijft altijd gratis)
 const EXT_URL = 'https://github.com/patrickloonstra/collector/releases/latest/download/Collector-extensie.zip';
 let updState = null, settingsDraw = null;
 function updText(st) {
@@ -2874,9 +2939,9 @@ function openSettings() {
   body.append(row('Over Collector',
     h('div', { class: 'about' }, h('img', { src: 'assets/icon.svg', alt: '' }),
       h('div', null, h('div', null, 'Gemaakt door ', h('a', { href: 'https://patrickloonstra.nl', target: '_blank', rel: 'noopener' }, 'Patrick Loonstra')),
-        h('div', { class: 'set-help', style: { margin: '2px 0 0' }, text: 'Collector kost € 9, eenmalig. Je kunt hem eerst 7 dagen proberen.' }))),
-    h('div', { class: 'set-actions' }, h('a', { class: 'btn small', href: SHOP, target: '_blank', rel: 'noopener', style: { display: 'inline-flex', alignItems: 'center', textDecoration: 'none', marginLeft: 0 } }, 'Collector kopen'),
-      h('a', { class: 'btn small', href: SHOP.replace(/#.*$/, ''), target: '_blank', rel: 'noopener', style: { display: 'inline-flex', alignItems: 'center', textDecoration: 'none', marginLeft: 0 } }, 'Website'))));
+        h('div', { class: 'set-help', style: { margin: '2px 0 0' }, text: 'Collector is gratis tijdens de testperiode, en de basisversie blijft altijd gratis. Heb je een idee voor iets extra\'s, laat het horen.' }))),
+    h('div', { class: 'set-actions' }, h('a', { class: 'btn small', href: SHOP, target: '_blank', rel: 'noopener', style: { display: 'inline-flex', alignItems: 'center', textDecoration: 'none', marginLeft: 0 } }, 'Stuur een idee'),
+      h('a', { class: 'btn small', href: 'https://dev.patrickloonstra.nl/collector/', target: '_blank', rel: 'noopener', style: { display: 'inline-flex', alignItems: 'center', textDecoration: 'none', marginLeft: 0 } }, 'Website'))));
   const close = openPanel('Instellingen', '', body);
 }
 function initLibraryInfo() {
@@ -2935,7 +3000,8 @@ function initEvents() {
     } },
     navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && { label: 'Schermafbeelding maken', run: screenshot },
     { label: 'Bewaren vanuit je browser', run: openCaptureHelp },
-    { label: 'Voorbeelden laden', run: addSamples },
+    { label: 'Map kiezen', run: () => $('#folder').click() },
+    { label: 'Voorbeelden uit musea', run: addMuseumSamples },
   ].filter(Boolean));
   $('#btnRedo').onclick = rediscover;
   $('#btnLook').onclick = e => openLook(e.currentTarget);
@@ -2949,6 +3015,7 @@ function initEvents() {
     setView(['collections', 'trash'].includes(state.view.kind) ? { kind: 'all' } : state.view);
   };
   $('#file').onchange = async e => { const out = await addFiles(e.target.files); e.target.value = ''; landInSpace(out); afterAdd(out); };
+  $('#folder').onchange = async e => { const fs = [...e.target.files].filter(f => !/(^|\/)\./.test(f.webkitRelativePath || f.name)); const name = ((fs[0] && fs[0].webkitRelativePath) || '').split('/')[0]; e.target.value = ''; const out = await addFolder(fs, name); landInSpace(out); afterAdd(out, null, true); };
   $('#q').oninput = debounce(e => { state.q = e.target.value.trim(); AI.qEmb = null; renderGrid(); aiQuery(); }, 120);
   $('#size').oninput = e => setSize(+e.target.value);
   $('#btnExport').onclick = exportAll;
@@ -2982,7 +3049,7 @@ function initEvents() {
     e.preventDefault(); depth = 0; $('#drop').hidden = true;
     const at = sp.space ? toWorld(e.clientX, e.clientY) : null, spot = { x: e.clientX, y: e.clientY };
     const out = await ingest(e.dataTransfer);
-    landInSpace(out, at); afterAdd(out, spot);
+    landInSpace(out, at); afterAdd(out, spot, out.quiet);
   });
   addEventListener('paste', async e => {
     const t = e.target, typing = t.closest && t.closest('input, textarea, [contenteditable="true"]');
