@@ -29,7 +29,8 @@
       "server/**",
       "ui/**",
       "mcp/**",
-      "package.json"
+      "package.json",
+      "WIJZIGINGEN.md"
     ],
     "afterPack": "build/adhoc-sign.js",
     "mac": {

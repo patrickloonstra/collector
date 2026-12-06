@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { start } = require('../server/server');
 const { Updater } = require('./updater');
+const nieuw = require('./nieuw');
 
 const SMOKE = process.env.COLLECTOR_SMOKE === '1';
 const UPDATE_TEST = process.env.COLLECTOR_UPDATE_TEST === '1'; // alleen voor de automatische test van de updater
@@ -14,7 +15,7 @@ const readConfig = () => { try { return JSON.parse(fs.readFileSync(configFile(),
 const writeConfig = c => { fs.mkdirSync(path.dirname(configFile()), { recursive: true }); fs.writeFileSync(configFile(), JSON.stringify(c, null, 1)); };
 const defaultLibrary = () => path.join(app.getPath('pictures'), 'Collector');
 
-let server = null, win = null, updater = null;
+let server = null, win = null, updater = null, nieuwSinds = null;
 const RELEASES = 'https://github.com/patrickloonstra/collector/releases';
 const buildInfo = (() => { try { return require('./build.json'); } catch { return {}; } })();
 
@@ -31,7 +32,7 @@ function log(text) {
 }
 process.on('uncaughtException', e => log('Onverwachte fout: ' + (e.stack || e)));
 process.on('unhandledRejection', e => log('Onverwachte fout: ' + (e && e.stack || e)));
-const info = () => ({ version: app.getVersion(), build: buildInfo.build || null, defaultLibrary: defaultLibrary(), mcp: { command: process.execPath, script: path.join(app.getAppPath(), 'mcp', 'server.js') }, firstRun: !readConfig().onboarded && !SMOKE && !UPDATE_TEST });
+const info = () => ({ nieuw: nieuwSinds, version: app.getVersion(), build: buildInfo.build || null, defaultLibrary: defaultLibrary(), mcp: { command: process.execPath, script: path.join(app.getAppPath(), 'mcp', 'server.js') }, firstRun: !readConfig().onboarded && !SMOKE && !UPDATE_TEST });
 const showLog = () => { if (!fs.existsSync(logFile())) fs.writeFileSync(logFile(), ''); shell.showItemInFolder(logFile()); };
 const openSettings = () => { if (!win) createWindow(); win.show(); win.webContents.send('open-settings'); };
 
@@ -171,6 +172,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(async () => {
+    if (!SMOKE && !UPDATE_TEST) try { nieuwSinds = nieuw.nieuwSinds({ readConfig, writeConfig, version: process.env.COLLECTOR_FAKE_VERSION || app.getVersion(), changesFile: path.join(app.getAppPath(), 'WIJZIGINGEN.md') }); } catch (e) { log('Wat is er nieuw: ' + e.message); }
     if (!await boot()) return;
     updater = new Updater({ log, currentVersion: process.env.COLLECTOR_FAKE_VERSION || app.getVersion() });
     updater.onChange(() => { if (win && !win.isDestroyed()) win.webContents.send('update-state', updateInfo()); });

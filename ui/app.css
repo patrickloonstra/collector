@@ -802,3 +802,27 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px va
 
 /* Lege start: de uitleg onder de knoppen */
 .empty .fine { max-width: 520px; margin: 18px auto 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+/* Lege start: groot en eenvoudig */
+.empty .start { margin-top: 14vh; }
+.empty .start h2 { font: 400 46px/1.08 var(--font-display); letter-spacing: -.025em; margin: 0 0 28px; }
+.empty .start .row { gap: 10px; }
+.empty .start .btn { height: 42px; padding: 0 20px; font-size: 15px; border-radius: 999px; }
+
+/* Zoeken op kleur in de zijbalk: gedempt, de gekozen kleur in volle kleur */
+.side-colors { display: flex; flex-wrap: wrap; gap: 7px; padding: 4px 10px 6px; }
+.side-colors .swatch { width: 18px; height: 18px; border-radius: 5px; border: 1px solid rgba(0,0,0,.12); padding: 0; filter: saturate(.45) opacity(.75); transition: filter .2s; cursor: pointer; }
+.side-colors .swatch:hover, .side-colors .swatch:focus-visible { filter: saturate(.8) opacity(.95); }
+.side-colors .swatch[aria-pressed="true"] { filter: none; outline: 1.5px solid var(--text); outline-offset: 2px; }
+.side-colors.picking .swatch[aria-pressed="false"] { filter: saturate(.3) opacity(.5); }
+
+/* Een idee sturen: altijd rechtsonder, klein */
+.idea { position: fixed; right: 18px; bottom: 18px; z-index: 30; font-size: 12.5px; color: var(--muted); text-decoration: none; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); }
+.idea:hover { color: var(--text); border-color: var(--muted); }
+.ql:not([hidden]) ~ .idea { display: none; }
+
+/* Wat er nieuw is na een update */
+.note-list { margin: 6px 0 0; padding: 0 0 0 16px; color: var(--muted); line-height: 1.45; }
+.note-list li.more { list-style: none; margin-left: -16px; opacity: .8; }
+
+.ql-zoom .ql-rot { margin-left: 2px; border-left: 1px solid rgba(255,255,255,.14) !important; border-radius: 0 999px 999px 0 !important; }

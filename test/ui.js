@@ -42,7 +42,7 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   await p.waitForSelector('#splash', { state: 'detached', timeout: 8000 }); ok(true, 'openingsscherm veegt weg');
   await p.waitForSelector('.empty h2');
   ok(await p.$$eval('.side-foot', e => e.every(x => getComputedStyle(x).display === 'none')) && await p.isVisible('#btnSettings'), 'linksonder staat alleen nog de bibliotheek en een bolletje naar Instellingen');
-  ok(await p.$$eval('.swatch', e => e.length) === 0, 'geen kleurbolletjes meer in de zijbalk');
+  ok(await p.$$eval('.swatch', e => e.length) === 0, 'een lege bibliotheek toont nog geen kleuren in de zijbalk');
   await p.setInputFiles('#file', imgs);
   await p.waitForSelector('.wtile', { timeout: 60000 });
   await p.waitForTimeout(900);
@@ -370,6 +370,32 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
     await p.click('#btnSettings'); await p.waitForSelector('#setSound');
     ok(await p.isChecked('#setSound'), 'Instellingen > Geluid staat aan');
     await p.uncheck('#setSound'); await p.check('#setSound'); await p.click('#dlg >> text=Sluiten');
+  }
+  { // zoeken op kleur in de zijbalk, ideeknop, maker, draaien in de snelle weergave
+    ok(await p.$$eval('.side-colors .swatch', x => x.length) >= 3, 'de zijbalk toont kleuren uit de eigen beelden');
+    await p.click('.side-colors .swatch'); await p.waitForTimeout(400);
+    ok((await p.$$('.side-colors .swatch[aria-pressed="true"]')).length === 1 && !!(await p.$('#filters .chip')), 'een kleur in de zijbalk zet het kleurfilter aan');
+    await p.click('.side-colors .swatch[aria-pressed="true"]'); await p.waitForTimeout(400);
+    ok(!(await p.$('.side-colors .swatch[aria-pressed="true"]')), 'nog een keer klikken zet het kleurfilter uit');
+    ok(await p.isVisible('#idea') && /Stuur een idee/.test(await p.textContent('#idea')), 'rechtsonder staat altijd "Stuur een idee"');
+    const lib = path.join(tmp, 'lib'), items = () => Object.values(JSON.parse(fs.readFileSync(path.join(lib, 'collector.json'), 'utf8')).items);
+    const vooraf = items(), b = await opBeeld(0), voor = vooraf.find(i => i.id === b.id) || {};
+    await p.keyboard.press(' '); await p.waitForSelector('#ql:not([hidden])');
+    if (await p.$('#ql .ql-rot')) {
+      const inPrul = fs.readdirSync(path.join(lib, 'Prullenbak')).length;
+      await p.keyboard.press('r'); await p.waitForTimeout(400); await p.keyboard.press(' ');
+      await p.waitForFunction(() => /Gedraaid/.test(document.querySelector('#toasts').textContent), null, { timeout: 15000 }).catch(() => {});
+      // de wand drijft: neem het beeld dat echt gedraaid is (de motor bewaart collector.json even later)
+      const gedraaid = () => items().find(i => { const v = vooraf.find(x => x.id === i.id); return v && v.w === i.h && v.h === i.w && v.w !== v.h; });
+      for (let k = 0; k < 30 && !gedraaid(); k++) await p.waitForTimeout(200);
+      const alle = items(), na = alle.find(i => { const v = vooraf.find(x => x.id === i.id); return v && v.w === i.h && v.h === i.w && v.w !== v.h; });
+      ok(!!na && fs.readdirSync(path.join(lib, 'Prullenbak')).length === inPrul + 1, 'R draait het beeld een kwartslag' + (na ? ' (nu ' + na.w + 'x' + na.h + ')' : '') + ', het origineel staat in de prullenbak');
+    } else { ok(true, 'dit beeld kan niet draaien (' + voor.mime + ')'); await p.keyboard.press(' '); }
+    await p.waitForTimeout(400);
+    await p.mouse.click(b.x, b.y); await p.waitForSelector('#dMaker');
+    await p.fill('#dMaker', 'Anni Albers'); await p.waitForTimeout(1200);
+    ok(items().find(i => i.id === b.id).maker === 'Anni Albers', 'bij een beeld kun je de maker invullen');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   }
   ok(errs.length === 0, errs.length ? 'fouten: ' + errs.slice(0, 3).join(' / ') : 'geen fouten in de pagina');
   await browser.close(); await srv.close(); fs.rmSync(tmp, { recursive: true, force: true });

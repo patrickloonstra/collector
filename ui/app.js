@@ -418,6 +418,7 @@ async function addImage(blob, meta = {}) {
     cols: meta.cols || curCols(), tags: meta.tags || [], auto: autoTags({ palette: info.palette, w: info.w, h: info.h, mime: blob.type, name: meta.name }),
     palette: info.palette, w: info.w, h: info.h, mime: blob.type, size: blob.size, created: Date.now(),
   };
+  if (meta.maker) item.maker = String(meta.maker).slice(0, 200);
   if (hash) item.hash = hash;
   if (info.ph) item.ph = info.ph;
   if (item.source) { const d = domainOf(item.source); if (d) item.auto.push(d); }
@@ -585,7 +586,7 @@ async function addMuseumSamples() {
     for (let w; (w = queue.shift());) {
       try {
         const blob = await haal(w); if (!blob.type.startsWith('image/')) continue;
-        out.push(await addImage(blob, { title: w.maker + ', ' + w.titel, name: (w.maker + ' ' + w.titel).replace(/[^\p{L}\p{N} ]+/gu, '').slice(0, 80), source: w.bron, note: w.jaar + ' · ' + w.museum + ' · rechtenvrij (publiek domein)', tags: ['voorbeeld'] }));
+        out.push(await addImage(blob, { title: w.titel, maker: w.maker, name: (w.maker + ' ' + w.titel).replace(/[^\p{L}\p{N} ]+/gu, '').slice(0, 80), source: w.bron, note: w.jaar + ' · ' + w.museum + ' · rechtenvrij (publiek domein)', tags: ['voorbeeld'] }));
       } catch (e) { if (e && e.kind !== 'dup') logError('Voorbeeld ophalen mislukt: ' + w.bron + ': ' + (e.message || e)); }
       t.set(++n + ' van ' + list.length);
     }
@@ -652,7 +653,7 @@ function visibleItems() {
   let ranked = false;
   if (toks.length) {
     const lit = new Set(a.filter(i => {
-      const hay = [i.title, i.note, i.text, i.source, i.url, ...allTags(i), ...(i.cols || []).map(id => (state.cols.find(c => c.id === id) || {}).name), ...(i.palette || []).map(p => p.hex)].join(' ').toLowerCase();
+      const hay = [i.title, i.maker, i.note, i.text, i.source, i.url, ...allTags(i), ...(i.cols || []).map(id => (state.cols.find(c => c.id === id) || {}).name), ...(i.palette || []).map(p => p.hex)].join(' ').toLowerCase();
       return toks.every(t => hay.includes(t));
     }));
     if (AI.on && AI.qEmb && AI.qText === state.q) { // AI: wat er op het beeld te zien is
@@ -732,7 +733,7 @@ function dialog({ title, text, value, ok = 'Opslaan', danger, placeholder }) {
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 /** Voert een schermwissel uit met een zachte overgang, waar de browser dat kan. */
 function smooth(fn) {
-  if (document.startViewTransition && !calm.matches && !document.hidden) { try { document.startViewTransition(fn); return; } catch (e) { /* dan zonder overgang */ } }
+  if (document.startViewTransition && !calm.matches && !document.hidden) { try { const t = document.startViewTransition(fn); const stil = () => {}; t.ready.catch(stil); t.finished.catch(stil); t.updateCallbackDone.catch(stil); return; } catch (e) { /* dan zonder overgang */ } }
   fn();
 }
 function setView(v) {
@@ -755,6 +756,7 @@ function renderSide() {
     h('h2', null, 'Wanneer'),
     ...Object.entries(WHEN).map(([k, [label]]) => h('button', { type: 'button', class: 'nav-item when', 'data-when': k, 'aria-pressed': state.when === k ? 'true' : 'false', onclick: () => { state.when = state.when === k ? '' : k; renderAll(); } },
       h('span', { class: 'label', text: label }), h('span', { class: 'count', text: items.filter(i => inWhen(i, k)).length }))),
+    ...sideColors(items),
     h('h2', null, 'Collecties', h('button', { type: 'button', title: 'Nieuwe collectie', 'aria-label': 'Nieuwe collectie', onclick: async () => { const c = await newCol(); if (c) setView({ kind: 'col', id: c.id }); } }, '+')),
     ...(libCols().length ? libCols().map(c => colRow(c, (v.kind === 'col' || v.kind === 'space') && v.id === c.id)) : [h('div', { class: 'nav-empty', text: 'Groepeer beelden per onderwerp, als raster of op een vrij canvas.' })]),
   );
@@ -777,6 +779,15 @@ function colRow(c, cur, onclick) {
   if (!strip.children.length) strip.append(h('span', { class: 'colstrip-empty' }));
   return h('button', { type: 'button', class: 'nav-item colrow', 'data-drop': 'col:' + c.id, 'aria-current': cur ? 'true' : null, onclick: onclick || (() => setView(colView(c))) },
     strip, h('span', { class: 'label', text: c.name }), h('span', { class: 'count', text: its.length }));
+}
+/** Zoeken op kleur in de zijbalk: de kleuren die het meest in je eigen beelden voorkomen, gedempt tot je er een kiest. */
+function sideColors(items) {
+  const cols = sharePalette(items, 7);
+  if (state.color && !cols.includes(state.color)) cols.push(state.color);
+  if (cols.length < 3) return [];
+  return [h('h2', null, 'Kleur'), h('div', { class: 'side-colors' + (state.color ? ' picking' : '') }, cols.map(c => h('button', {
+    type: 'button', class: 'swatch', style: { background: c }, title: colorName(rgbOf(c)), 'aria-label': 'Zoek op kleur: ' + colorName(rgbOf(c)),
+    'aria-pressed': state.color === c ? 'true' : 'false', onclick: () => setColor(state.color === c ? null : c) })))];
 }
 function setColor(c) {
   state.color = c;
@@ -951,11 +962,9 @@ function renderGrid() {
     else if (v.kind === 'col' && !state.q && !state.color) say('Deze collectie is nog leeg', 'Sleep of plak hier beelden, of selecteer ze in je bibliotheek en kies "Naar collectie".', btn('Bestanden kiezen', () => $('#file').click(), true), btn('Naar bibliotheek', () => setView({ kind: 'all' })));
     else if (!libItems().length) {
       empty.hidden = false;
-      empty.replaceChildren(
-        h('h2', { text: 'Begin met verzamelen' }),
-        h('p', null, 'Sleep afbeeldingen hierheen, plak met ', h('kbd', { text: 'Ctrl/⌘ V' }), ' of plak een link. Collector haalt de kleuren eruit en zet er automatisch tags op.'),
-        h('div', { class: 'row' }, btn('Map kiezen', () => $('#folder').click(), true), btn('Bestanden kiezen', () => $('#file').click()), btn('Voorbeelden uit musea', addMuseumSamples)),
-        h('p', { class: 'fine', text: 'Een map wordt een collectie met dezelfde naam. De voorbeelden zijn rechtenvrije werken uit het Rijksmuseum, het Art Institute of Chicago en het Cleveland Museum of Art, van Mondriaan en Kandinsky tot Klee en Hokusai.' }));
+      empty.replaceChildren(h('div', { class: 'start' },
+        h('h2', { text: 'Sleep je beelden hierheen' }),
+        h('div', { class: 'row' }, btn('Map kiezen', () => $('#folder').click(), true), btn('Bestanden kiezen', () => $('#file').click()), btn('Voorbeelden uit musea', addMuseumSamples))));
     } else say('Niets gevonden', 'Geen items die bij dit filter passen.', btn('Filters wissen', () => { state.q = ''; state.color = null; $('#q').value = ''; setView({ kind: 'all' }); }));
   }
   renderSelbar();
@@ -1113,6 +1122,7 @@ function openDetail(id, mode) {
       colField,
       h('div', { class: 'field' }, h('span', { class: 'lbl', text: 'Tags' }), tagbox),
       h('div', { class: 'field' }, h('label', { for: 'dNote', text: 'Notitie' }), h('textarea', { id: 'dNote', placeholder: 'Waarom bewaar je dit?', oninput: e => { it.note = e.target.value; save(); } }, it.note || '')),
+      it.type !== 'note' && h('div', { class: 'field' }, h('label', { for: 'dMaker', text: 'Maker' }), h('input', { id: 'dMaker', type: 'text', value: it.maker || '', placeholder: 'Wie heeft het gemaakt?', oninput: e => { const v = e.target.value.trim(); if (v) it.maker = v; else delete it.maker; save(); } })),
       h('div', { class: 'field' }, h('label', { for: 'dSrc', text: 'Bron' }), h('input', { id: 'dSrc', type: 'url', value: it.source || '', placeholder: 'https://', oninput: e => { it.source = e.target.value.trim(); if (it.type === 'link') it.url = it.source; save(); } })),
       simField,
       meta,
@@ -1435,6 +1445,8 @@ function allNotes() {
     else if (st.status === 'downloading') out.push({ id: 'upd-bezig-' + st.version, kind: 'Update', title: 'Collector ' + st.version + ' wordt opgehaald', text: st.progress + '% gedownload.', sticky: true });
     else if (st.status === 'available') out.push({ id: 'upd-nieuw-' + st.version, kind: 'Update', title: 'Collector ' + st.version + ' is beschikbaar', text: st.blocked || 'Download en installeer de nieuwe versie.', action: st.blocked ? '' : 'Downloaden en installeren', run: () => upd.download(), link: CHANGES, label: 'Wat is er nieuw' });
   }
+  const nw = DB.info && DB.info.nieuw;
+  if (nw && nw.items && nw.items.length) out.push({ id: 'nieuw-' + nw.version, kind: 'Nieuw', title: 'Nieuw in Collector ' + nw.version, list: nw.items.slice(0, 4).map(x => x.title), more: nw.items.length > 4 ? 'en nog ' + (nw.items.length - 4) + ' meer' : '', link: CHANGES, label: 'Alles lezen' });
   for (const n of notes.news) out.push({ id: 'nieuws-' + n.id, kind: n.kind || 'Nieuws', title: n.title, text: n.text, link: n.link, label: n.label || 'Lees meer' });
   return out;
 }
@@ -1443,7 +1455,8 @@ function noteCard(n, i, total) {
   const el = h('div', { class: 'note' + (front ? ' front' : ''), 'aria-hidden': front ? null : 'true' },
     h('div', { class: 'note-head' }, h('span', { class: 'note-kind', text: front && total > 1 ? '1 van ' + total : '' }),
       front && !n.sticky && h('button', { type: 'button', class: 'note-x', 'aria-label': 'Melding sluiten', title: 'Sluiten', onclick: () => dismissNote(n.id) }, '×')),
-    h('strong', { text: n.title }), h('p', { text: n.text }),
+    h('strong', { text: n.title }), n.text && h('p', { text: n.text }),
+    n.list && h('ul', { class: 'note-list' }, n.list.map(t => h('li', { text: t })), n.more && h('li', { class: 'more', text: n.more })),
     front && (n.action || n.link) && h('div', { class: 'note-acts' },
       n.action && h('button', { type: 'button', class: 'note-btn', onclick: n.run }, n.action),
       n.link && h('a', { class: 'btn-text', href: n.link, target: '_blank', rel: 'noopener' }, n.label)));
@@ -2080,14 +2093,14 @@ const shareSans = px => '400 ' + px + 'px ' + getComputedStyle(document.body).fo
 const shareItems = col => colItems(col.id).filter(i => i.type === 'image');
 const shareMeta = n => (n === 1 ? '1 beeld' : n + ' beelden') + ' · ' + new Date().toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
 /** De vijf kleuren die in de collectie het meest voorkomen. */
-function sharePalette(items) {
+function sharePalette(items, max = 5) {
   const sum = new Map();
   for (const it of items) for (const p of (it.palette || []).slice(0, 4)) sum.set(p.hex, (sum.get(p.hex) || 0) + (p.pct || 1));
   const out = [];
   for (const [hex] of [...sum].sort((a, b) => b[1] - a[1])) {
     const [r, g, b] = rgbOf(hex);
     if (out.every(o => { const [x, y, z] = rgbOf(o); return Math.abs(x - r) + Math.abs(y - g) + Math.abs(z - b) > 90; })) out.push(hex);
-    if (out.length === 5) break;
+    if (out.length === max) break;
   }
   return out;
 }
@@ -2226,6 +2239,7 @@ function openShare(col) {
 const ql = { id: null, hover: null };
 function quickLook(id) {
   const it = state.items.find(i => i.id === id); if (!it) return;
+  commitRotation();
   ql.id = id;
   let stage;
   if (it.type === 'image') { stage = h('img', { alt: it.title || '' }); blobUrl('thumb', it.id).then(u => { if (!stage.src) stage.src = u; }); blobUrl('full', it.id).then(u => { if (u) stage.src = u; }); }
@@ -2233,17 +2247,20 @@ function quickLook(id) {
   else stage = linkCard(it);
   const box = $('#ql');
   const st = h('div', { class: 'redo-stage' }, stage);
-  box.replaceChildren(st, h('div', { class: 'ql-cap', text: [it.title, it.w ? it.w + ' × ' + it.h : '', domainOf(it.source || '')].filter(Boolean).join(' · ') }));
+  box.replaceChildren(st, h('div', { class: 'ql-cap', text: [it.maker, it.title, it.w ? it.w + ' × ' + it.h : '', domainOf(it.source || '')].filter(Boolean).join(' · ') }));
   box.hidden = false;
   qlZoomInit(st, stage, it.type === 'image' || !!it.remote);
 }
 /** Inzoomen in de snelle weergave: scrollen of knijpen op de plek van de muis, slepen om te schuiven, en plus en min onderin. */
 function qlZoomInit(st, img, can) {
-  const z = ql.zoom = { k: 1, x: 0, y: 0, moved: false };
+  const z = ql.zoom = { k: 1, x: 0, y: 0, moved: false, rot: 0 };
+  const it = state.items.find(i => i.id === ql.id), canTurn = !!(it && canRotate(it));
   const pct = h('button', { type: 'button', class: 'ql-pct', title: 'Terug naar passend (0)', onclick: e => { e.stopPropagation(); set(1, 0, 0, true); } }, '100%');
   const apply = smooth => {
     img.style.transition = smooth ? 'transform .2s cubic-bezier(.2,.7,.2,1)' : 'none';
-    img.style.transform = 'translate(' + z.x.toFixed(1) + 'px,' + z.y.toFixed(1) + 'px) scale(' + z.k.toFixed(3) + ')';
+    const odd = z.rot % 180 !== 0, r = st.getBoundingClientRect();
+    const fit = odd && img.offsetWidth ? Math.min(1, (Math.min(r.width, innerWidth) - 64) / img.offsetHeight, (innerHeight - 90) / img.offsetWidth) : 1; // gedraaid moet het beeld nog passen
+    img.style.transform = 'translate(' + z.x.toFixed(1) + 'px,' + z.y.toFixed(1) + 'px) rotate(' + z.rot + 'deg) scale(' + (z.k * fit).toFixed(3) + ')';
     pct.textContent = Math.round(z.k * 100) + '%'; st.classList.toggle('zoomed', z.k > 1.001);
   };
   const set = (k, x, y, smooth) => {
@@ -2259,6 +2276,7 @@ function qlZoomInit(st, img, can) {
   };
   ql.zoomBy = f => { const r = st.getBoundingClientRect(); zoomAt(z.k * f, r.left + r.width / 2, r.top + r.height / 2, true); };
   ql.zoomReset = () => set(1, 0, 0, true);
+  ql.rotate = canTurn ? () => { z.rot += 90; ql.turn = { id: it.id, deg: z.rot % 360 }; set(1, 0, 0, true); } : null;
   if (can) {
     st.addEventListener('wheel', e => { e.preventDefault(); zoomAt(z.k * Math.exp(-clamp(e.deltaY, -60, 60) * (e.ctrlKey ? 0.012 : 0.004)), e.clientX, e.clientY, false); }, { passive: false });
     st.addEventListener('pointerdown', e => { if (e.button !== 0) return; z.drag = { x: e.clientX, y: e.clientY }; z.moved = false; st.setPointerCapture(e.pointerId); });
@@ -2270,12 +2288,42 @@ function qlZoomInit(st, img, can) {
     st.addEventListener('dblclick', e => { z.k > 1 ? set(1, 0, 0, true) : zoomAt(2.5, e.clientX, e.clientY, true); });
     $('#ql').append(h('div', { class: 'ql-zoom', onclick: e => e.stopPropagation() },
       h('button', { type: 'button', title: 'Uitzoomen (−)', 'aria-label': 'Uitzoomen', onclick: () => ql.zoomBy(1 / 1.4) }, '−'), pct,
-      h('button', { type: 'button', title: 'Inzoomen (+)', 'aria-label': 'Inzoomen', onclick: () => ql.zoomBy(1.4) }, '+')));
+      h('button', { type: 'button', title: 'Inzoomen (+)', 'aria-label': 'Inzoomen', onclick: () => ql.zoomBy(1.4) }, '+'),
+      canTurn && Object.assign(h('button', { type: 'button', class: 'ql-rot', title: 'Draaien (R)', 'aria-label': 'Een kwartslag draaien', onclick: () => ql.rotate() }), { innerHTML: '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 9.5a5.5 5.5 0 1 1-1.8-4.1"/><path d="M14.2 2.6v3.1h-3.1"/></svg>' })));
   }
   // Een klik naast het slepen sluit; ingezoomd sluit alleen een klik buiten het beeld.
   st.addEventListener('pointerup', e => { const was = z.drag; z.drag = null; if (!was && can) return; if (z.moved) return; if (z.k > 1 && document.elementFromPoint(e.clientX, e.clientY) === img) return; closeQuickLook(); });
 }
-function closeQuickLook() { ql.id = null; $('#ql').hidden = true; $('#ql').replaceChildren(); }
+function closeQuickLook() { commitRotation(); ql.id = null; $('#ql').hidden = true; $('#ql').replaceChildren(); }
+/** Alleen gewone beelden draaien (geen bewegende GIF of SVG, die zouden hun beweging of scherpte verliezen). */
+const canRotate = it => it.type === 'image' && !it.remote && ['image/jpeg', 'image/png', 'image/webp'].includes(it.mime);
+/** Een gedraaid beeld bewaren zodra je de snelle weergave verlaat: het bestand wordt echt gedraaid, het origineel gaat naar de prullenbak. */
+function commitRotation() {
+  const t = ql.turn; ql.turn = null;
+  if (!t || !t.deg) return;
+  const it = state.items.find(i => i.id === t.id); if (!it) return;
+  saveRotation(it, t.deg).then(() => toast(DB.http ? 'Gedraaid. Het origineel staat in de prullenbak.' : 'Gedraaid.')).catch(e => { logError('Draaien mislukt: ' + (e.stack || e.message)); toast('Draaien lukte niet.'); });
+}
+async function saveRotation(it, deg) {
+  const blob = await DB.get('fulls', it.id); if (!blob) throw new Error('geen bestand');
+  const bmp = await loadBitmap(blob), w0 = bmp.width || bmp.naturalWidth, h0 = bmp.height || bmp.naturalHeight, odd = deg % 180 !== 0;
+  const c = h('canvas'); c.width = odd ? h0 : w0; c.height = odd ? w0 : h0;
+  const ctx = c.getContext('2d'); ctx.translate(c.width / 2, c.height / 2); ctx.rotate(deg * Math.PI / 180); ctx.drawImage(bmp, -w0 / 2, -h0 / 2);
+  if (bmp.close) bmp.close();
+  const type = ['image/jpeg', 'image/png', 'image/webp'].includes(blob.type) ? blob.type : 'image/png';
+  const out = await new Promise(r => c.toBlob(r, type, 0.94)); if (!out) throw new Error('kan niet omzetten');
+  if (DB.http) await DB.call('POST', 'optimize/' + encodeURIComponent(it.id), out, { 'Content-Type': out.type });
+  else await DB.put('fulls', out, it.id);
+  const info = await analyse(out);
+  await DB.put('thumbs', info.thumb, it.id);
+  Object.assign(it, { w: info.w, h: info.h, size: out.size, mime: out.type });
+  const vorm = info.w / info.h > 1.15 ? 'liggend' : info.w / info.h < 0.87 ? 'staand' : 'vierkant';
+  it.auto = (it.auto || []).map(t => ['liggend', 'staand', 'vierkant'].includes(t) ? vorm : t);
+  if (info.ph) it.ph = info.ph;
+  const hash = await fileHash(out); if (hash) it.hash = hash;
+  await DB.put('items', it); dropUrls(it.id);
+  renderAll();
+}
 
 // ---------- Snelmenu (⌘K) ----------
 const km = { open: false, list: [], idx: 0 };
@@ -2840,6 +2888,7 @@ function updText(st) {
   return '';
 }
 function initUpdates() {
+  renderNotes(); // ook zonder updater: het kaartje met wat er nieuw is
   const upd = window.collectorApp && window.collectorApp.update; if (!upd) return;
   let told = false;
   upd.onState(st => {
@@ -3066,7 +3115,7 @@ function initEvents() {
   });
 
   addEventListener('keydown', e => {
-    const typing = e.target.closest && e.target.closest('input, textarea, [contenteditable="true"]');
+    const typing = e.target.closest && e.target.closest('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]), textarea, select, [contenteditable="true"]'); // schuifjes en vinkjes typen niets
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return km.open ? closeKm() : openKm(); }
     if (e.key === 'Escape') {
       if (km.open) return closeKm();
@@ -3109,6 +3158,7 @@ function initEvents() {
       else if ((e.key === '+' || e.key === '=') && ql.zoomBy) { e.preventDefault(); ql.zoomBy(1.4); }
       else if ((e.key === '-' || e.key === '_') && ql.zoomBy) { e.preventDefault(); ql.zoomBy(1 / 1.4); }
       else if (e.key === '0' && ql.zoomReset) ql.zoomReset();
+      else if ((e.key === 'r' || e.key === 'R') && !e.metaKey && !e.ctrlKey && ql.rotate) { e.preventDefault(); ql.rotate(); }
       else if (e.key === 'ArrowRight' && lastVisible[i + 1]) quickLook(lastVisible[i + 1].id);
       else if (e.key === 'ArrowLeft' && lastVisible[i - 1]) quickLook(lastVisible[i - 1].id);
       else if (e.key === 'Enter') { const id = ql.id; closeQuickLook(); openDetail(id); }

@@ -8,7 +8,9 @@ elke maand iets nieuws bij, zodat zichtbaar is dat Collector leeft. Bovenaan wat
 - [ ] Versie uitbrengen met wat er nu klaarstaat (⌘Z, ⌘1/2/3, het nieuwe logo, de melding bij bestanden die niet kunnen, de anonieme telling).
 - [ ] Wachtwoord van het overzicht (`dev.patrickloonstra.nl/collector/api/overzicht.php`) bewaren in een wachtwoordkluis.
 - [ ] Na een week in het overzicht kijken: hoeveel installaties, en hoeveel op de nieuwste versie.
-- [ ] Mailtje naar Good Monday: link naar de website, korte uitleg, de 7 dagen proberen.
+- [ ] Mailtje naar Good Monday: link naar de website, korte uitleg, gratis (de basis blijft gratis).
+- [ ] **Voor Patrick:** voorbeeldbeelden voor de demo en de website zelf uitzoeken (eigen of rechtenvrij), met maker en bron erbij.
+- [ ] **Voor Patrick:** de museumvoorbeelden in `ui/voorbeelden-musea.json` nalopen en zelf kiezen welke erin blijven.
 
 ### Tien aanbevelingen voor de versie voor Good Monday (na vergelijking met Atlas, mymind, GatherOS en Snapwell)
 
@@ -17,15 +19,15 @@ elke maand iets nieuws bij, zodat zichtbaar is dat Collector leeft. Bovenaan wat
 3. [x] De eerste start niet leeg: kiezen tussen een map binnenhalen, voorbeeldbeelden, of meteen beginnen met slepen.
 4. [ ] Feiten in één oogopslag op de website, zoals Snapwell: wat het kost, geen account, waar je beelden staan, wat er anoniem geteld wordt, welke macOS (vanaf macOS 11, Apple-chip).
 5. [x] Prijs of cadeau helder (gratis; de basisversie blijft altijd gratis): als het een kerstcadeau is, dan gratis voor lezers van Good Monday, zonder de nu niet afgedwongen proefperiode.
-6. [ ] "Nieuw in deze versie" na een update, als kaartje in de app met een link naar Wat is er nieuw. Laat zien dat Collector leeft.
-7. [ ] Feedback sturen vanuit de app (Help-menu en Instellingen): een mailtje met versie en macOS al ingevuld.
-8. [ ] Zoeken op kleur zichtbaar maken (nu alleen via ⌘K); alle vier de concurrenten zetten zoeken op kleur of beschrijving voorop.
-9. [ ] Roteren (kwartslag draaien), klein en voelt als een gemis als het ontbreekt.
-10. [ ] Bewijs op de website: drie korte reacties van ontwerpers die de lokale demo of een testversie gebruikten, naast de schermopname.
+6. [x] "Nieuw in deze versie" na een update: een kaartje linksonder met de punten uit `WIJZIGINGEN.md` van die versie (`app/nieuw.js`), en een link naar Wat is er nieuw.
+7. [x] Feedback sturen vanuit de app: "Stuur een idee" staat altijd rechtsonder (en in Instellingen), naar de contactpagina.
+8. [x] Zoeken op kleur in de zijbalk onder "Kleur": de kleuren uit je eigen beelden, gedempt tot je er een kiest.
+9. [x] Draaien in de snelle weergave: R of de knop naast plus en min. Het bestand wordt echt gedraaid, het origineel gaat naar de prullenbak.
+10. [ ] Bewijs op de website: drie korte reacties van ontwerpers. Pas als die er echt zijn.
 
 ## Daarna, ongeveer één ding per maand
 
-- [ ] **Roteren.** Een beeld dat verkeerd om is binnengekomen een kwartslag draaien (toets R of in het infovenster). Het bestand zelf blijft onaangeroerd; de draaiing wordt bij het beeld bewaard, net als tags.
+- [ ] **Maker en bron vanuit de browserextensie.** Elk beeld heeft nu een veld Maker naast Bron. De extensie moet die zelf invullen waar de pagina het zegt (auteur, `og:site_name`, credits op Behance, Dribbble, Are.na, musea).
 - [ ] **Herontdek als diavoorstelling.** De knop Herontdek rechtsboven speelt willekeurige beelden achter elkaar af, schermvullend, rustig overvloeiend. Spatie pauzeert, pijltjes vooruit en terug, L geeft een hartje, Esc stopt. Oudere en vergeten beelden komen vaker langs.
 - [ ] **Delen op socials, goed.** Polaroid, verhaal en PDF bestaan al. Wens: de maten die Instagram, LinkedIn en Pinterest echt gebruiken (1080×1350, 1080×1920, 1200×627, 1000×1500), een subtiele vermelding van Collector, en delen via het deelmenu van de Mac in plaats van eerst bewaren.
 - [ ] **GIF's die bewegen.** Nu bewaart Collector een GIF als stilstaand beeld. Hij moet ook bewegen op het canvas en in de snelle weergave.
