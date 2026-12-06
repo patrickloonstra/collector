@@ -9,7 +9,7 @@
     "serve": "node server/cli.js",
     "start": "electron .",
     "test": "node test/run.js",
-    "dist": "electron-builder --mac --publish never"
+    "dist": "electron-builder --mac --publish never --config build/config.js"
   },
   "license": "UNLICENSED",
   "devDependencies": {
