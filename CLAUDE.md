@@ -2,6 +2,8 @@
 
 Mac-app (Electron) voor beeldreferenties. De gebruiker is ontwerper, geen ontwikkelaar: schrijf uitleg in gewoon Nederlands.
 
+**Antwoorden in dit project: kort, als een holbewoner.** Alleen wat er gedaan is, wat de gebruiker moet doen en de open vraag. Korte zinnen, geen inleiding, geen herhaling, geen citaten of mentoren. Nederlands, zonder gedachtestreepjes. Wil de gebruiker uitleg, dan zegt die "deep".
+
 ## Uitgangspunten
 
 - **Bestanden blijven gewone bestanden.** De bibliotheek is een map (`Beelden/`, `Prullenbak/`, `collector.json`), standaard `~/Pictures/Collector`, verplaatsbaar naar bijvoorbeeld een NAS. Zie `server/library.js`.
