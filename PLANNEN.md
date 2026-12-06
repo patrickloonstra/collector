@@ -22,6 +22,12 @@ elke maand iets nieuws bij, zodat zichtbaar is dat Collector leeft. Bovenaan wat
 - [ ] ⌘Z ook voor collecties en tags, met ⇧⌘Z om opnieuw te doen.
 - [ ] Logo en accentkleur: kiezen of het oranje van het logo ook de accentkleur van de website en de app wordt.
 
+## Ideeën voor later (groter)
+
+- [ ] **Merch in de app.** Collector-spullen (poster, tas, notitieboek met het logo of het krabbelpatroon) te bestellen vanuit de app, bijvoorbeeld via een print-on-demand dienst. Rustig aanbieden, niet als reclame.
+- [ ] **Minder standaard ontwerp.** Meer eigen karakter in de app, zoals de foto-deel-app van Retro dat doet: eigen vormen, kleuren en details in plaats van gangbare knoppen en panelen.
+- [ ] **Anderen uitnodigen.** Iedereen krijgt een eigen uitnodigingslink; bij 7 mensen die Collector via jouw link gaan gebruiken krijg je een jaar Pro (of iets vergelijkbaars). Vraagt een centrale database (kan in SQLite op de eigen hosting, zoals de Bouwtool al doet) en een idee van wat "Pro" is.
+
 ## Opruimen in de repo
 
 - [ ] De werkbranch `claude/loving-sagan-smtcgt` samenvoegen met `main`, en daarna alleen nog vanaf `main` uitbrengen.
