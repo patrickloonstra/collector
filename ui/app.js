@@ -577,7 +577,7 @@ async function addMuseumSamples() {
   let list = [];
   try { list = Array.isArray(window.COLLECTOR_MUSEA) ? window.COLLECTOR_MUSEA : await (await fetch('voorbeelden-musea.json')).json(); } catch (e) { return addSamples(); }
   // Zonder de motor (webversie, losse demo) kan de pagina alleen musea gebruiken die ophalen vanuit een pagina toestaan.
-  if (!DB.http) list = list.filter(w => !/clevelandart\.org/.test(w.beeld));
+  if (!DB.http) list = list.filter(w => !/^https:\/\/openaccess-cdn\.clevelandart\.org/.test(w.beeld)); // de losse demo heeft ze er zelf in (data:)
   const t = progress('Voorbeelden uit musea'), out = []; let n = 0;
   const haal = async w => DB.http ? (await DB.call('POST', 'museum', JSON.stringify({ url: w.beeld }), { 'Content-Type': 'application/json' })).blob() : (await fetch(w.beeld, { mode: 'cors' })).blob();
   const queue = [...list];
@@ -3226,7 +3226,8 @@ async function start() {
   if (!first) adoptNew();
   await handleCapture();
   splash.then(() => { if (first) openOnboarding(); });
-  if (DEMO && !state.items.length) loadDemo();
+  // De losse demo begint leeg, met de uitleg van de eerste start, zodat je ziet wat een nieuwe gebruiker ziet.
+  if (DEMO && !state.items.length) { if (window.COLLECTOR_LEGE_START) splash.then(() => openOnboarding()); else loadDemo(); }
   if (SPEEL) initSpeeltuin();
   if (meta.ai) aiEnable();
 }
