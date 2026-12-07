@@ -18,7 +18,7 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
     if (q.url.startsWith('/ping')) { let b = ''; q.on('data', d => { b += d; }); q.on('end', () => { try { pings.push(JSON.parse(b)); } catch (e) { pings.push({ fout: b }); } r.writeHead(204); r.end(); }); return; }
     r.writeHead(200, { 'Content-Type': 'application/json' });
     if (q.url.startsWith('/nieuws.json')) return r.end(JSON.stringify([{ id: 'actie', kind: 'Aanbieding', title: 'Black Friday', text: 'Tot maandag voor de helft.', link: origin + '/actie', label: 'Bekijk' }, { id: 'oud', title: 'Verlopen', until: '2020-01-01' }, { id: 'tip', title: 'Nieuw: rechtsklik', text: 'Voeg snel toe aan een collectie.' }, { id: 'kwaad', title: 'Vreemde link', link: 'https://kwaad.example/x' }]));
-    r.end(JSON.stringify([{ tag_name: 'v9.9.9', draft: false, prerelease: false, body: '', assets: [{ name: 'Collector-9.9.9.zip', browser_download_url: origin + '/Collector-9.9.9.zip', size: 1 }] }]));
+    r.end(JSON.stringify([{ tag_name: 'v9.9.9', draft: false, prerelease: false, body: 'Alles gaat nu sneller.\n\n- **Sneller:** echt waar.', assets: [{ name: 'Collector-9.9.9.zip', browser_download_url: origin + '/Collector-9.9.9.zip', size: 1 }] }]));
   });
   await new Promise(r => web.listen(0, '127.0.0.1', r));
   const site = 'http://127.0.0.1:' + web.address().port;
@@ -80,9 +80,9 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   ok(/gestart/.test(logText) && /Toevoegen mislukt: ontwerp\.psd/.test(logText), 'logboek bevat de start en het mislukte bestand');
   // 6b. meldingen linksonder: update en nieuws, gestapeld en weg te klikken
   // het nieuws en de updatecontrole komen los van elkaar binnen: wacht tot de update bovenop ligt
-  await p.waitForFunction(() => { const f = document.querySelector('#notes .note.front strong'); return f && /9\.9\.9/.test(f.textContent) && document.querySelectorAll('#notes .note').length === 3; }, null, { timeout: 20000 });
+  await p.waitForFunction(() => { const f = document.querySelector('#notes .note.front strong'); return f && /update voor je klaar/.test(f.textContent) && document.querySelectorAll('#notes .note').length === 3; }, null, { timeout: 20000 });
   const front = () => p.textContent('#notes .note.front strong');
-  ok(/9\.9\.9/.test(await front()) && /1 van 4/.test(await p.textContent('#notes .note.front .note-kind')), 'meldingen: bovenop de update ("' + await front() + '"), 4 in totaal, 3 gestapeld zichtbaar');
+  ok(/update voor je klaar/.test(await front()) && (await p.textContent('#notes .note.front p')) === 'Alles gaat nu sneller.' && /1 van 4/.test(await p.textContent('#notes .note.front .note-kind')), 'meldingen: bovenop de update ("' + await front() + '", met één zin uit de toelichting), 4 in totaal, 3 gestapeld zichtbaar');
   await p.screenshot({ path: path.join(os.tmpdir(), 'collector-meldingen.png') });
   await p.click('#notes .note-x'); ok((await front()) === 'Black Friday', 'wegklikken toont de volgende: de aanbieding');
   ok((await p.getAttribute('#notes .note.front a', 'href')) === site + '/actie', 'aanbieding linkt naar de website');
