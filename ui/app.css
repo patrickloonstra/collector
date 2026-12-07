@@ -826,3 +826,16 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px va
 .note-list li.more { list-style: none; margin-left: -16px; opacity: .8; }
 
 .ql-zoom .ql-rot { margin-left: 2px; border-left: 1px solid rgba(255,255,255,.14) !important; border-radius: 0 999px 999px 0 !important; }
+
+/* Openen voelt als inzoomen: de collectie schuift zacht naar je toe en wordt onscherp, het beeld groeit uit zijn plek */
+.main { transition: transform .75s cubic-bezier(.16,.84,.24,1), filter .75s cubic-bezier(.16,.84,.24,1); }
+.main.sink { transform: scale(1.06); filter: blur(7px) brightness(.82) saturate(.92); }
+.ql { background: rgba(12,12,12,.5); transition: background .4s ease; }
+.ql.opening { animation: qlBg .55s cubic-bezier(.16,.84,.24,1); }
+.ql.closing { background: rgba(12,12,12,0); }
+.ql.closing .ql-cap, .ql.closing .ql-zoom { opacity: 0; transition: opacity .15s; }
+.ql.opening .ql-cap, .ql.opening .ql-zoom { animation: qlUi .5s .2s both; }
+@keyframes qlBg { from { background: rgba(12,12,12,0); } }
+@keyframes qlUi { from { opacity: 0; } }
+.detail { animation: qlBg .55s cubic-bezier(.16,.84,.24,1); }
+@media (prefers-reduced-motion: reduce) { .main { transition: none; } .main.sink { transform: none; filter: brightness(.82); } .ql.opening, .detail { animation: none; } }

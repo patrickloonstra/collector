@@ -70,7 +70,7 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   ok((await p.textContent('.set-path')) === library, 'menu Instellingen opent het venster met de bibliotheekmap');
   // De updateknop heet anders als er al een nieuwe versie gevonden is (dat hangt af van de computer en het moment).
   ok(await p.$$eval('.set-actions .btn', e => ['Toon in Finder', 'Kies andere map…', 'Toon logboek'].every(t => e.some(b => b.textContent === t)) && e.some(b => ['Zoek naar updates', 'Downloaden en installeren', 'Herstart en werk bij'].includes(b.textContent))), 'knoppen: Finder, andere map, updates, logboek');
-  ok(/Patrick Loonstra/.test(await p.textContent('.about')) && await p.$$eval('.set-actions a', e => e.some(x => x.textContent === 'Stuur een idee')), 'instellingen: wie het maakt, dat het gratis is, en een idee sturen');
+  ok(/Patrick Loonstra/.test(await p.textContent('.about')) && await p.$$eval('.set-actions a', e => e.some(x => x.textContent === 'Stuur een idee')), 'instellingen: wie het maakt, en een idee sturen');
   await p.screenshot({ path: path.join(os.tmpdir(), 'collector-instellingen.png') });
   await p.click('#dlg >> text=Sluiten');
   await p.keyboard.press('Control+,'); await p.waitForSelector('.settings'); ok(true, 'sneltoets opent de instellingen'); await p.click('#dlg >> text=Sluiten');

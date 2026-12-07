@@ -1060,7 +1060,7 @@ function openDetail(id, mode) {
   const it = state.items.find(i => i.id === id);
   if (!it) return;
   const onCanvas = mode === 'canvas';
-  if (!onCanvas) detailId = id;
+  if (!onCanvas) { detailId = id; sink(id); }
   const save = debounce(() => DB.put('items', it), 300);
   const box = onCanvas ? $('#spInfo') : $('#detail');
   const idx = onCanvas ? -1 : lastVisible.findIndex(i => i.id === id);
@@ -1141,7 +1141,7 @@ function openDetail(id, mode) {
 }
 function closeDetail() {
   if (detailId == null) return;
-  detailId = null; $('#detail').hidden = true; $('#detail').replaceChildren();
+  detailId = null; unsink(); $('#detail').hidden = true; $('#detail').replaceChildren();
   renderAll();
 }
 
@@ -1441,14 +1441,23 @@ try { notes.gone = new Set(JSON.parse(localStorage.getItem(NOTES_GONE) || '[]'))
 function allNotes() {
   const out = [], st = updState, upd = window.collectorApp && window.collectorApp.update;
   if (st && upd) {
-    if (st.status === 'ready') out.push({ id: 'upd-klaar-' + st.version, kind: 'Update', title: 'Collector ' + st.version + ' staat klaar', text: 'Herstart om bij te werken. Je bibliotheek blijft staan.', action: 'Herstart en werk bij', run: () => upd.restart(), link: CHANGES, label: 'Wat is er nieuw' });
+    if (st.status === 'ready') out.push({ id: 'upd-klaar-' + st.version, kind: 'Update', title: 'Er staat een update voor je klaar', text: updSummary(st), action: 'Herstart en werk bij', run: () => upd.restart(), link: CHANGES, label: 'Wat is er nieuw' });
     else if (st.status === 'downloading') out.push({ id: 'upd-bezig-' + st.version, kind: 'Update', title: 'Collector ' + st.version + ' wordt opgehaald', text: st.progress + '% gedownload.', sticky: true });
-    else if (st.status === 'available') out.push({ id: 'upd-nieuw-' + st.version, kind: 'Update', title: 'Collector ' + st.version + ' is beschikbaar', text: st.blocked || 'Download en installeer de nieuwe versie.', action: st.blocked ? '' : 'Downloaden en installeren', run: () => upd.download(), link: CHANGES, label: 'Wat is er nieuw' });
+    else if (st.status === 'available') out.push({ id: 'upd-nieuw-' + st.version, kind: 'Update', title: 'Er staat een update voor je klaar', text: st.blocked || updSummary(st), action: st.blocked ? '' : 'Downloaden en installeren', run: () => upd.download(), link: CHANGES, label: 'Wat is er nieuw' });
   }
   const nw = DB.info && DB.info.nieuw;
   if (nw && nw.items && nw.items.length) out.push({ id: 'nieuw-' + nw.version, kind: 'Nieuw', title: 'Nieuw in Collector ' + nw.version, list: nw.items.slice(0, 4).map(x => x.title), more: nw.items.length > 4 ? 'en nog ' + (nw.items.length - 4) + ' meer' : '', link: CHANGES, label: 'Alles lezen' });
   for (const n of notes.news) out.push({ id: 'nieuws-' + n.id, kind: n.kind || 'Nieuws', title: n.title, text: n.text, link: n.link, label: n.label || 'Lees meer' });
   return out;
+}
+/** Eén zin over wat de update brengt: de gewone zin bovenaan het blok in WIJZIGINGEN.md (de toelichting bij de release), anders het eerste punt. */
+function updSummary(st) {
+  const lines = String(st.notes || '').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+  const zin = lines.find(l => !l.startsWith('-'));
+  if (zin) return zin.replace(/\*\*/g, '');
+  const eerste = lines.find(l => l.startsWith('-'));
+  if (eerste) { const m = eerste.match(/^- \*\*(.+?):?\*\*:?\s*(.*)$/); return m ? m[1].replace(/:$/, '') + ': ' + m[2].split(/(?<=\.)\s/)[0] : eerste.slice(2); }
+  return 'Collector ' + st.version + '. Je bibliotheek blijft staan.';
 }
 function noteCard(n, i, total) {
   const front = i === 0;
@@ -2237,10 +2246,40 @@ function openShare(col) {
 
 // ---------- Snel voorbeeld (spatie) ----------
 const ql = { id: null, hover: null };
+/** Openen voelt als inzoomen: de hele collectie schuift een stukje naar je toe vanuit het beeld dat je opent, wordt zacht onscherp en wat donkerder. */
+/** Het beeld in de collectie dat je ziet: de wand herhaalt zich, dus neem de kopie die in beeld het dichtst bij de muis ligt. */
+const tileOf = id => {
+  let best = null, bd = Infinity;
+  for (const t of document.querySelectorAll('.wtile[data-id="' + id + '"], #grid [data-id="' + id + '"]')) {
+    const r = t.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
+    const d = Math.hypot(r.left + r.width / 2 - (ql.mx || innerWidth / 2), r.top + r.height / 2 - (ql.my || innerHeight / 2));
+    if (d < bd) { bd = d; best = t; }
+  }
+  return best;
+};
+addEventListener('pointermove', e => { ql.mx = e.clientX; ql.my = e.clientY; }, { passive: true });
+function sink(id) {
+  const main = $('#main'); if (calm.matches) return null;
+  const t = tileOf(id), r = t ? t.getBoundingClientRect() : null, m = main.getBoundingClientRect();
+  if (r && r.width) main.style.transformOrigin = (r.left + r.width / 2 - m.left).toFixed(0) + 'px ' + (r.top + r.height / 2 - m.top).toFixed(0) + 'px';
+  main.classList.add('sink');
+  return r && r.width && r.bottom > 0 && r.top < innerHeight ? r : null;
+}
+function unsink() { $('#main').classList.remove('sink'); }
+/** Laat een beeld uit zijn plek in de collectie naar het midden groeien (of terug). */
+function flyFrom(img, r, back) {
+  const f = img.getBoundingClientRect(); if (!f.width || !r) return null;
+  const from = 'translate(' + ((r.left + r.width / 2) - (f.left + f.width / 2)).toFixed(1) + 'px,' + ((r.top + r.height / 2) - (f.top + f.height / 2)).toFixed(1) + 'px) scale(' + (r.width / f.width).toFixed(4) + ')';
+  const frames = [{ transform: from, borderRadius: '10px', boxShadow: '0 0 0 rgba(0,0,0,0)' }, { transform: 'none' }];
+  return img.animate(back ? frames.reverse() : frames, { duration: back ? 480 : 620, easing: back ? 'cubic-bezier(.25,.8,.25,1)' : 'cubic-bezier(.16,.84,.24,1)', fill: back ? 'forwards' : 'none' });
+}
 function quickLook(id) {
   const it = state.items.find(i => i.id === id); if (!it) return;
   commitRotation();
+  const wasOpen = !!ql.id;
+  ql.closing = null;
   ql.id = id;
+  const from = sink(id);
   let stage;
   if (it.type === 'image') { stage = h('img', { alt: it.title || '' }); blobUrl('thumb', it.id).then(u => { if (!stage.src) stage.src = u; }); blobUrl('full', it.id).then(u => { if (u) stage.src = u; }); }
   else if (it.remote) { stage = h('img', { alt: '', src: it.remote }); stage.referrerPolicy = 'no-referrer'; }
@@ -2248,7 +2287,14 @@ function quickLook(id) {
   const box = $('#ql');
   const st = h('div', { class: 'redo-stage' }, stage);
   box.replaceChildren(st, h('div', { class: 'ql-cap', text: [it.maker, it.title, it.w ? it.w + ' × ' + it.h : '', domainOf(it.source || '')].filter(Boolean).join(' · ') }));
+  box.classList.toggle('opening', !wasOpen && !calm.matches);
   box.hidden = false;
+  if (!wasOpen && from && stage.tagName === 'IMG') {
+    const go = () => { if (ql.id === id) flyFrom(stage, from); };
+    stage.style.opacity = '0';
+    const show = () => { stage.style.opacity = ''; go(); };
+    if (stage.complete && stage.naturalWidth) show(); else { stage.addEventListener('load', show, { once: true }); setTimeout(() => { if (stage.style.opacity === '0') stage.style.opacity = ''; }, 500); }
+  }
   qlZoomInit(st, stage, it.type === 'image' || !!it.remote);
 }
 /** Inzoomen in de snelle weergave: scrollen of knijpen op de plek van de muis, slepen om te schuiven, en plus en min onderin. */
@@ -2294,7 +2340,17 @@ function qlZoomInit(st, img, can) {
   // Een klik naast het slepen sluit; ingezoomd sluit alleen een klik buiten het beeld.
   st.addEventListener('pointerup', e => { const was = z.drag; z.drag = null; if (!was && can) return; if (z.moved) return; if (z.k > 1 && document.elementFromPoint(e.clientX, e.clientY) === img) return; closeQuickLook(); });
 }
-function closeQuickLook() { commitRotation(); ql.id = null; $('#ql').hidden = true; $('#ql').replaceChildren(); }
+function closeQuickLook() {
+  commitRotation();
+  const id = ql.id, box = $('#ql'); ql.id = null; unsink();
+  const img = box.querySelector('.redo-stage img'), z = ql.zoom || {};
+  const t = id && !calm.matches && img && !(z.k > 1.001) && !z.rot ? tileOf(id) : null, r = t ? t.getBoundingClientRect() : null;
+  const done = () => { if (ql.closing !== token) return; ql.closing = null; box.hidden = true; box.classList.remove('closing', 'opening'); box.replaceChildren(); };
+  const token = ql.closing = {};
+  if (r && r.width && r.bottom > 0 && r.top < innerHeight) { box.classList.add('closing'); img.style.transform = ''; const a = flyFrom(img, r, true); if (a) { a.onfinish = done; return; } }
+  else if (!calm.matches) { box.classList.add('closing'); setTimeout(done, 260); return; }
+  done();
+}
 /** Alleen gewone beelden draaien (geen bewegende GIF of SVG, die zouden hun beweging of scherpte verliezen). */
 const canRotate = it => it.type === 'image' && !it.remote && ['image/jpeg', 'image/png', 'image/webp'].includes(it.mime);
 /** Een gedraaid beeld bewaren zodra je de snelle weergave verlaat: het bestand wordt echt gedraaid, het origineel gaat naar de prullenbak. */
@@ -2874,7 +2930,7 @@ async function adoptNew() {
   finally { adopting = false; }
 }
 const DEMO = document.documentElement.dataset.demo !== undefined; // de demo op de website: voorbeeldbeelden, geen AI-model
-const SHOP = 'https://patrickloonstra.nl'; // 'Stuur een idee' in Instellingen (gratis tijdens de testperiode; de basisversie blijft altijd gratis)
+const SHOP = 'https://patrickloonstra.nl'; // 'Stuur een idee' in Instellingen. Geen prijs in de app: dit is eerst een gratis versie.
 const EXT_URL = 'https://github.com/patrickloonstra/collector/releases/latest/download/Collector-extensie.zip';
 let updState = null, settingsDraw = null;
 function updText(st) {
@@ -2988,7 +3044,7 @@ function openSettings() {
   body.append(row('Over Collector',
     h('div', { class: 'about' }, h('img', { src: 'assets/icon.svg', alt: '' }),
       h('div', null, h('div', null, 'Gemaakt door ', h('a', { href: 'https://patrickloonstra.nl', target: '_blank', rel: 'noopener' }, 'Patrick Loonstra')),
-        h('div', { class: 'set-help', style: { margin: '2px 0 0' }, text: 'Collector is gratis tijdens de testperiode, en de basisversie blijft altijd gratis. Heb je een idee voor iets extra\'s, laat het horen.' }))),
+        h('div', { class: 'set-help', style: { margin: '2px 0 0' }, text: 'Mis je iets, of heb je een idee? Laat het horen.' }))),
     h('div', { class: 'set-actions' }, h('a', { class: 'btn small', href: SHOP, target: '_blank', rel: 'noopener', style: { display: 'inline-flex', alignItems: 'center', textDecoration: 'none', marginLeft: 0 } }, 'Stuur een idee'),
       h('a', { class: 'btn small', href: 'https://dev.patrickloonstra.nl/collector/', target: '_blank', rel: 'noopener', style: { display: 'inline-flex', alignItems: 'center', textDecoration: 'none', marginLeft: 0 } }, 'Website'))));
   const close = openPanel('Instellingen', '', body);

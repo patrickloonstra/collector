@@ -315,7 +315,7 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   ok(await p.$eval('#ql', e => !e.hidden) && await pct() === z2, 'slepen schuift het beeld en sluit de weergave niet');
   await p.keyboard.press('-'); await p.waitForTimeout(250); ok(await pct() < z2, 'de mintoets zoomt uit');
   await p.keyboard.press('0'); await p.waitForTimeout(250); ok(await pct() === 100, '0 zet het beeld terug op passend');
-  await p.keyboard.press(' '); await p.waitForTimeout(200); ok(await p.$eval('#ql', e => e.hidden), 'spatie sluit de snelle weergave');
+  await p.keyboard.press(' '); await p.waitForTimeout(700); ok(await p.$eval('#ql', e => e.hidden), 'spatie sluit de snelle weergave (het beeld zoomt eerst terug naar zijn plek)');
   await p.click('#nav >> text=Najaar'); await p.waitForTimeout(400); await p.click('#filters >> text=Delen'); await p.waitForSelector('.share-canvas.polaroid');
   ok(await p.$eval('.share-canvas', c => c.width === 1080 && c.height === 1350), 'Delen tekent een polaroid van 1080 × 1350');
   if (shots) await p.screenshot({ path: path.join(shots, 'delen.png') });

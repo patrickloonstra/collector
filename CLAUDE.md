@@ -34,7 +34,7 @@ Mac-app (Electron) voor beeldreferenties. De gebruiker is ontwerper, geen ontwik
 - Beweging hoort erbij, maar respecteer `prefers-reduced-motion` (`calm`).
 - Elke start: een kort openingsscherm (logo, naam, getypte begroeting in een willekeurige taal, krabbelpatroon) dat naar beneden wegveegt. Alleen de allereerste keer volgt de uitleg in drie stappen (`onboarded` in de app-instellingen).
 - De gegevens van een beeld staan in een zwevend, inklapbaar venster rechts, nooit vastgeklikt aan de rand. Op het canvas opent het bij één klik.
-- Het venster heeft geen titelbalk. Linksonder staan alleen Instellingen en een plus (toevoegen). Status, opslag, back-up, versie, extensie en kopen staan in Instellingen.
+- Het venster heeft geen titelbalk. Linksonder staan alleen Instellingen en een plus (toevoegen). Status, opslag, back-up, versie en extensie staan in Instellingen.
 - De hoofdhandeling is beelden erin slepen; knoppen daarvoor blijven klein.
 - Meldingen (update, aanbieding, nieuws) zijn gestapelde kaartjes linksonder (`notes*`), weg te klikken en terug te lezen in Instellingen > Nieuws. Nieuws komt uit `site/nieuws.json` op de website; links mogen alleen naar patrickloonstra.nl wijzen.
 - Rechtsklik op een beeld geeft een ruim menu om het aan een collectie toe te voegen (`itemMenu`).
@@ -52,6 +52,8 @@ Mac-app (Electron) voor beeldreferenties. De gebruiker is ontwerper, geen ontwik
 - Elk beeld heeft naast Bron een veld **Maker** (`it.maker`, alleen bewaard als het is ingevuld). Museumvoorbeelden vullen het in; de browserextensie moet dat later ook doen.
 - "Stuur een idee" staat altijd rechtsonder (`#idea`), naar de contactpagina.
 - Na een update toont de app één kaartje "Nieuw in Collector x" met de punten uit `WIJZIGINGEN.md` van die versie (`app/nieuw.js`, `seenVersion` in de app-instellingen; `WIJZIGINGEN.md` gaat mee in de app). Schrijf de punten dus als `- **Korte titel:** uitleg`.
+- Openen voelt als inzoomen (`sink`, `unsink`, `flyFrom`, `.main.sink`): bij spatie of groot openen groeit het beeld uit zijn plek naar het midden en schuift de hele collectie zacht naar je toe (schaal vanuit dat beeld), onscherp en wat donkerder. Sluiten gaat andersom. Niet bij `prefers-reduced-motion`.
+- Het updatekaartje zegt "Er staat een update voor je klaar" met één zin (`updSummary`): de gewone zin direct onder `## versie` in `WIJZIGINGEN.md` (die komt in de release-toelichting). Zet daar dus altijd één zin met het belangrijkste.
 - Het lege scherm is bewust kaal: één grote zin en drie knoppen, geen uitleg eronder.
 - Soort beeld (`renderSoort`, keuzelijst `#soort` naast sorteren): filtert op de soorten uit `AI_LABELS` die het lokale beeldmodel als tag zet.
 - Ruimte besparen (`optimizeAll`) zet grote JPG's en PNG's om naar WebP; het origineel verhuist naar `Prullenbak/`.
@@ -104,6 +106,6 @@ De landingspagina met demo staat op `dev.patrickloonstra.nl/collector` (repo `pa
 - Speeltuin: `demo/?speeltuin` toont een paneel om de wand live af te stellen (`tune`, `TUNE_DEF`, `initSpeeltuin`): bedekt, maatverschil, drijven, deinen, rimpeling, zoekeffect (alleen treffers, magneet, licht) en scrolleffect (ademen, meerekken). Bewaard in de browser; "Kopieer" geeft de waarden. De app zelf gebruikt `TUNE_DEF`: neem gekozen waarden daar over.
 - "Wat is er nieuw" wordt gemaakt uit `WIJZIGINGEN.md`. Bouw en publiceer de website dus opnieuw na elke release.
 - `site/nieuws.json` is de lijst met meldingen die de app toont (aanbieding, nieuws). Leeg is `[]`.
-- Prijs: gratis tijdens de testperiode; de basisversie blijft altijd gratis (een belofte aan gebruikers, december 2026). Betaalde extra's later, waarschijnlijk een back-up van de collectie op onze server. Ideeën komen binnen via "Stuur een idee" (contactpagina) op de website en in Instellingen.
+- Prijs: in de app staat niets over prijs of betalen (wens van de gebruiker, december 2026): dit is eerst een gratis versie om te zien of mensen het gebruiken. De website mag zeggen dat het gratis is; de basisversie blijft altijd gratis. Betaalde extra's later, waarschijnlijk een back-up van de collectie op onze server. Ideeën komen binnen via "Stuur een idee" (contactpagina) op de website en in Instellingen.
 - Voorbeelden uit musea (`addMuseumSamples`, lijst `ui/voorbeelden-musea.json`): 24 rechtenvrije werken (Rijksmuseum, Art Institute of Chicago, Cleveland Museum of Art; Mondriaan, Kandinsky, Klee, Hokusai, Lebeau, Thorn Prikker ...). In de app haalt de motor ze op (`/api/museum`, alleen van de museumadressen in `MUSEA`, via Electron `net` zodat de proxy van de Mac gevolgd wordt); in de webversie direct, zonder Cleveland (geen CORS). Elk beeld krijgt maker, titel, jaar, museum en de bronpagina. Zonder internet: de getekende voorbeelden (`addSamples`).
 - Een map erin slepen of kiezen (`readDropped`, `addFolder`, `#folder`): alle beelden uit de map en submappen komen erin, samen in een collectie met de naam van de map; andere bestanden worden geteld en overgeslagen. De eerste start (stap 3 van de uitleg) en het lege scherm bieden: Map kiezen, Bestanden kiezen, Voorbeelden uit musea.

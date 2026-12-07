@@ -2,6 +2,24 @@
 
 Het bovenste blok hoort bij de versie in `package.json` en verschijnt als toelichting bij de release.
 
+## 0.1.17
+
+Een beeld openen voelt nu als inzoomen op je collectie, en je kunt hele mappen erin slepen.
+
+- **Openen is inzoomen:** druk je op spatie of open je een beeld, dan groeit het uit zijn plek naar het midden, terwijl de rest van je collectie zacht naar je toe schuift en onscherp wordt. Sluiten gaat precies andersom.
+- **Een hele map erin:** sleep een map in het venster of kies Map kiezen. Alle beelden uit de map en de mappen daarin komen erin, samen in een collectie met de naam van de map. Bestanden die geen beeld zijn worden geteld en overgeslagen.
+- **Beginnen met voorbeelden uit musea:** wie nog niets heeft, kan beginnen met 24 rechtenvrije werken uit het Rijksmuseum, het Art Institute of Chicago en het Cleveland Museum of Art, van Mondriaan en Kandinsky tot Klee en Hokusai, met maker en bron erbij.
+- **Draaien:** in de snelle weergave draai je een beeld met R een kwartslag. Het origineel blijft in de prullenbak staan.
+- **Zoeken op kleur in de zijbalk:** onder Kleur staan de kleuren die het meest in je eigen beelden voorkomen, rustig gedempt. Klik er een aan om alleen die beelden te zien.
+- **Maker bij elk beeld:** naast de bron kun je nu ook invullen wie het gemaakt heeft. Zoeken vindt ook op maker.
+- **Terugzetten met ⌘Z:** iets per ongeluk weggegooid? ⌘Z zet het terug op dezelfde plek. Met ⌘1, ⌘2 en ⌘3 wissel je tussen Canvas, Timeline en Collections.
+- **Weggooien als een oude beeldbuis:** een beeld gaat uit als een oude tv, de prullenbak legen laat alles nog even opploppen, en er zijn heel zachte geluidjes (uit te zetten in Instellingen).
+- **De verzamelbak:** alle beelden die je met C verzamelt liggen linksonder op een rij. Scrol erdoorheen; klikken toont het beeld groot.
+- **Een nieuw logo:** een C van achttien vlakken, van geel naar oranje.
+- **Stuur een idee:** mis je iets of heb je een idee? Rechtsonder staat altijd Stuur een idee.
+- **Wat er nieuw is:** na een update laat Collector in een kaartje zien wat er veranderd is.
+- **Anoniem meetellen:** Collector telt anoniem hoeveel mensen hem gebruiken en welke versie ze hebben, nooit wat je bewaart. Uit te zetten in Instellingen.
+
 ## 0.1.16
 
 - **Nieuwe namen onderin:** de weergaven heten nu Canvas (de drijvende wand), Timeline (het raster) en Collections.
