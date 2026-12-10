@@ -3,6 +3,16 @@
 Wat er nog komt, in gewone taal. Eerst lanceren we de huidige versie bij de abonnees van Good Monday; daarna komt er
 elke maand iets nieuws bij, zodat zichtbaar is dat Collector leeft. Bovenaan wat het eerst komt.
 
+## Volgende sessie: Swift-app en certificeren (december 2026)
+
+Stand van zaken bij de overdracht:
+
+- Laatste uitgebrachte versie: **0.1.17** (Electron), gebouwd op branch `claude/loving-sagan-smtcgt`. Die branch is nog niet samengevoegd met `main`.
+- Patrick heeft een **Apple Developer-account** genomen. Wellicht moet die nog goedgekeurd worden.
+- **Ondertekenen en notariseren van de huidige Electron-app** is al voorbereid: zet de GitHub-geheimen `CSC_LINK`, `CSC_KEY_PASSWORD` (Developer ID Application-certificaat als .p12, base64) en `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`, `APPLE_API_KEY_P8` (App Store Connect-sleutel) in de repo. Dan doet de workflow de rest (`build/config.js`, `build/entitlements.mac.plist`).
+- **Plan:** onderzoeken of Collector een echte Swift-app wordt. Uitgangspunten die blijven: de bibliotheek is een gewone map (`Beelden/`, `Prullenbak/`, `collector.json`), nooit iets definitief wissen, de browserextensie en de MCP-server praten met een lokale motor op 127.0.0.1:4317, de app werkt zichzelf bij via GitHub-releases. Bewust niet in de Mac App Store (sandbox). De interface in `ui/` is de referentie voor vorm en gedrag; `CLAUDE.md` beschrijft alles.
+- Open: website bijwerken (noemt nog € 9; prijs moet eruit), voorbeeldbeelden kiezen, Good Monday-mail.
+
 ## Eerst: lancering
 
 - [ ] Versie uitbrengen met wat er nu klaarstaat (⌘Z, ⌘1/2/3, het nieuwe logo, de melding bij bestanden die niet kunnen, de anonieme telling).
