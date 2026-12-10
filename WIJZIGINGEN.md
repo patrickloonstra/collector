@@ -2,6 +2,12 @@
 
 Het bovenste blok hoort bij de versie in `package.json` en verschijnt als toelichting bij de release.
 
+## 0.1.18
+
+Collector is nu door Apple gecontroleerd, dus hij opent zonder waarschuwing.
+
+- **Geen waarschuwing meer bij openen:** de app is ondertekend en door Apple gecontroleerd (notarisatie). Je hoeft hem niet meer via Systeeminstellingen toe te staan.
+
 ## 0.1.17
 
 Een beeld openen voelt nu als inzoomen op je collectie, en je kunt hele mappen erin slepen.
