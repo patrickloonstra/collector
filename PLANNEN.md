@@ -3,7 +3,7 @@
 Wat er nog komt, in gewone taal. Eerst lanceren we de huidige versie bij de abonnees van Good Monday; daarna komt er
 elke maand iets nieuws bij, zodat zichtbaar is dat Collector leeft. Bovenaan wat het eerst komt.
 
-## Volgende sessie: Swift-app en certificeren (december 2026)
+## Volgende sessie: Swift-app en certificeren (december 2026, zie ook OVERDRACHT.md)
 
 Stand van zaken bij de overdracht:
 
