@@ -7,6 +7,7 @@ Het bovenste blok hoort bij de versie in `package.json` en verschijnt als toelic
 Collector is nu door Apple gecontroleerd, dus hij opent zonder waarschuwing.
 
 - **Geen waarschuwing meer bij openen:** de app is ondertekend en door Apple gecontroleerd (notarisatie). Je hoeft hem niet meer via Systeeminstellingen toe te staan.
+- **Te zien in Instellingen:** bij Versie staat of Apple de app heeft gecontroleerd.
 
 ## 0.1.17
 

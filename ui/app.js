@@ -2992,6 +2992,7 @@ function openSettings() {
     };
     body.append(row('Versie',
       h('div', { text: 'Collector ' + (info.version || '') + (info.build ? ' (build ' + info.build + ')' : '') }),
+      info.signed && h('p', { class: 'set-help', text: info.signed === 'notarized' ? 'Ondertekend en door Apple gecontroleerd.' : 'Niet door Apple gecontroleerd. Je hebt hem zelf goedgekeurd.' }),
       upd && status, upd && h('label', { class: 'set-check' }, auto, ' Updates automatisch downloaden en installeren'), upd ? acts : null));
     if (upd) { settingsDraw = draw; upd.get().then(draw); }
   }
