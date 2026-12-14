@@ -446,9 +446,45 @@ async function addNote(text) {
   await DB.put('items', item); state.items.unshift(item);
   return item;
 }
+/** Een beeld van internet via de motor (die mag elke site ophalen, de pagina zelf niet). */
+async function linkBlob(url) {
+  const r = await DB.call('POST', 'linkimage', JSON.stringify({ url }), { 'Content-Type': 'application/json' });
+  return r.blob();
+}
+/** Een pagina wordt een kaart: titel, beschrijving, voorbeeldbeeld, site en icoon. */
+async function addRichLink(url, info, meta = {}) {
+  const item = await addLink(url, false, { title: meta.title || info.title, page: meta.page });
+  if (info.description) item.desc = info.description;
+  if (info.site) item.site = info.site;
+  if (info.icon) item.icon = info.icon;
+  if (info.color) item.color = info.color;
+  if (info.image) {
+    try {
+      const a = await analyse(await linkBlob(info.image));
+      await DB.put('thumbs', a.thumb, item.id);
+      item.preview = true; item.palette = a.palette;
+    } catch (e) { logError('Voorbeeldbeeld van ' + url + ' niet opgehaald: ' + e.message); }
+  }
+  await DB.put('items', item);
+  return item;
+}
 async function addUrl(url, meta = {}) {
   url = url.trim();
   const looksImage = /\.(png|jpe?g|gif|webp|avif|svg)(\?|#|$)/i.test(url) || url.startsWith('data:image/');
+  if (DB.http && isUrl(url)) {
+    let info = null;
+    const slow = setTimeout(() => toast('Link ophalen…'), 700);
+    try { info = await (await DB.call('POST', 'linkinfo', JSON.stringify({ url }), { 'Content-Type': 'application/json' })).json(); }
+    catch (e) { logError('Link ophalen mislukt: ' + url + ' (' + e.message + ')'); }
+    try {
+      if (info && info.kind === 'image') {
+        try { return await addImage(await linkBlob(info.url), { source: meta.page || url, title: meta.title }); }
+        catch (e) { logError('Beeld van ' + url + ' niet opgehaald: ' + e.message); }
+      }
+      if (info && info.kind === 'page') return await addRichLink(url, info, meta);
+    } finally { clearTimeout(slow); }
+    return addLink(url, looksImage || meta.image, meta);
+  }
   try {
     const r = await fetch(url, { mode: 'cors', referrerPolicy: 'no-referrer' });
     const b = await r.blob();
@@ -653,7 +689,7 @@ function visibleItems() {
   let ranked = false;
   if (toks.length) {
     const lit = new Set(a.filter(i => {
-      const hay = [i.title, i.maker, i.note, i.text, i.source, i.url, ...allTags(i), ...(i.cols || []).map(id => (state.cols.find(c => c.id === id) || {}).name), ...(i.palette || []).map(p => p.hex)].join(' ').toLowerCase();
+      const hay = [i.title, i.maker, i.desc, i.site, i.note, i.text, i.source, i.url, ...allTags(i), ...(i.cols || []).map(id => (state.cols.find(c => c.id === id) || {}).name), ...(i.palette || []).map(p => p.hex)].join(' ').toLowerCase();
       return toks.every(t => hay.includes(t));
     }));
     if (AI.on && AI.qEmb && AI.qText === state.q) { // AI: wat er op het beeld te zien is
@@ -827,8 +863,21 @@ function libMenu() {
 // ---------- Raster ----------
 function linkCard(it) {
   if (it.type === 'note') return h('div', { class: 'linkcard notecard' }, h('div', { class: 'notetext', text: it.text || '' }));
-  return h('div', { class: 'linkcard' },
-    h('div', null, h('div', { class: 'dom', text: it.title || domainOf(it.url) || it.url }), h('div', { class: 'ttl', text: it.url })));
+  const dom = domainOf(it.url) || it.url, rich = it.preview || it.desc || it.icon;
+  if (!rich) return h('div', { class: 'linkcard' },
+    h('div', null, h('div', { class: 'dom', text: it.title || dom }), h('div', { class: 'ttl', text: it.url })));
+  const card = h('div', { class: 'linkcard rich' + (it.preview ? ' has-img' : '') });
+  if (it.preview) {
+    const img = h('img', { class: 'lc-img', alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' });
+    img.onerror = () => { img.remove(); card.classList.remove('has-img'); };
+    blobUrl('thumb', it.id).then(u => { if (u) img.src = u; else img.onerror(); });
+    card.append(img);
+  }
+  card.append(h('div', { class: 'lc-body' },
+    h('div', { class: 'lc-site' }, it.icon ? h('img', { class: 'lc-icon', src: it.icon, alt: '', draggable: 'false' }) : null, h('span', { text: it.site || dom })),
+    h('div', { class: 'lc-title', text: it.title || dom }),
+    it.desc ? h('div', { class: 'lc-desc', text: it.desc }) : null));
+  return card;
 }
 function thumbEl(it) {
   if (it.type === 'link' && !it.remote) return linkCard(it);
@@ -2485,7 +2534,7 @@ if (SPEEL) try { Object.assign(tune, JSON.parse(localStorage.getItem('collector-
 function hash01(s) { let x = 2166136261; for (const c of String(s)) { x ^= c.charCodeAt(0); x = Math.imul(x, 16777619); } return ((x >>> 0) % 10007) / 10007; }
 /** Maat van een tegel: elk beeld krijgt een eigen, vaste maat rond `unit`, met de eigen verhouding. */
 function wallDims(it, unit) {
-  const f = 1.03 + (hash01(it.id) - 0.5) * tune.spread, ar = visual(it) ? clamp(it.w ? it.h / it.w : 0.75, 0.5, 1.9) : 0.72;
+  const f = 1.03 + (hash01(it.id) - 0.5) * tune.spread, ar = visual(it) ? clamp(it.w ? it.h / it.w : 0.75, 0.5, 1.9) : it.preview ? 0.98 : 0.72;
   const area = (unit * f) ** 2 * 0.82, w = Math.round(Math.sqrt(area / ar));
   return { w, h: Math.round(w * ar) };
 }

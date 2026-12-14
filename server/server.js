@@ -5,6 +5,7 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const crypto = require('crypto');
+const { linkInfo, linkImage } = require('./linkinfo');
 const { Library, STORES, BLOBS } = require('./library');
 
 const UI = path.join(__dirname, '..', 'ui');
@@ -153,6 +154,15 @@ async function start(opts) {
       if (buf.length > 20e6) throw fail(413, 'te groot');
       res.writeHead(200, { 'Content-Type': type, 'Content-Length': buf.length, 'Cache-Control': 'no-store' });
       return res.end(buf);
+    }
+    // Linkkaarten: de motor haalt de pagina op (de browser mag dat niet bij andere sites). Alleen openbare adressen.
+    if ((what === 'linkinfo' || what === 'linkimage') && m === 'POST') {
+      const url = String(JSON.parse((await readBody(req)).toString('utf8')).url || '');
+      const lo = { fetch: opts.fetch, allowLocal: !!opts.linkAllowLocal };
+      if (what === 'linkinfo') return json(res, 200, await linkInfo(url, lo));
+      const img = await linkImage(url, lo);
+      res.writeHead(200, { 'Content-Type': img.type, 'Content-Length': img.buf.length, 'Cache-Control': 'no-store' });
+      return res.end(img.buf);
     }
     if (what === 'optimize' && a && m === 'POST') return json(res, 200, { file: await lib.replaceFull(a, await readBody(req), (req.headers['content-type'] || '').split(';')[0]) });
     if (what === 'log' && m === 'POST') { log((await readBody(req)).toString('utf8').slice(0, 4000)); return json(res, 200, { ok: true }); }

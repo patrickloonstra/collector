@@ -839,3 +839,22 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px va
 @keyframes qlUi { from { opacity: 0; } }
 .detail { animation: qlBg .55s cubic-bezier(.16,.84,.24,1); }
 @media (prefers-reduced-motion: reduce) { .main { transition: none; } .main.sink { transform: none; filter: brightness(.82); } .ql.opening, .detail { animation: none; } }
+
+/* Linkkaart: voorbeeldbeeld, site met icoon, titel en een korte beschrijving */
+.linkcard.rich { display: flex; flex-direction: column; justify-content: flex-start; gap: 0; padding: 0; overflow: hidden; text-align: left; }
+.wtile > .linkcard.rich, .card > .linkcard.rich, .node.link .linkcard.rich { padding: 0; }
+.linkcard.rich .lc-img { display: block; width: 100%; height: auto; aspect-ratio: 1.91; flex: 1 1 auto; min-height: 0; object-fit: cover; border-radius: 0; background: var(--line); box-shadow: none; }
+.linkcard.rich:not(.has-img) .lc-body { justify-content: space-between; height: 100%; }
+.linkcard .lc-body { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; flex: 0 0 auto; min-width: 0; }
+.linkcard.rich:not(.has-img) .lc-body { flex: 1 1 auto; padding: 16px; }
+.linkcard .lc-site { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; min-width: 0; }
+.linkcard .lc-site span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linkcard img.lc-icon { width: 14px; height: 14px; flex: none; object-fit: contain; border-radius: 3px; background: none; box-shadow: none; scale: 1; }
+.linkcard .lc-title { font-weight: 600; font-size: 15px; line-height: 1.25; letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.linkcard.rich:not(.has-img) .lc-title { font-size: 20px; font-weight: 500; -webkit-line-clamp: 4; }
+.linkcard .lc-desc { color: var(--muted); font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wtile:hover .linkcard img.lc-icon { scale: 1; box-shadow: none; }
+.wtile:hover .linkcard .lc-img { box-shadow: none; }
+.detail-stage .linkcard.rich, .redo-stage .linkcard.rich { width: min(520px, 100%); }
+.detail-stage .linkcard.rich .lc-title, .redo-stage .linkcard.rich .lc-title { font-size: 20px; -webkit-line-clamp: 4; }
+.detail-stage .linkcard.rich .lc-desc, .redo-stage .linkcard.rich .lc-desc { -webkit-line-clamp: 5; font-size: 14px; }
