@@ -9,11 +9,15 @@ const nieuw = require('./nieuw');
 
 const SMOKE = process.env.COLLECTOR_SMOKE === '1';
 const UPDATE_TEST = process.env.COLLECTOR_UPDATE_TEST === '1'; // alleen voor de automatische test van de updater
+// Nightly: de testapp met nieuw werk. Volledig los van de gewone Collector: eigen instellingen, eigen bibliotheekmap, eigen poort,
+// eigen bijwerkkanaal, en hij telt niet mee in de anonieme telling.
+const NIGHTLY = /Nightly/.test(app.getName()) || process.env.COLLECTOR_NIGHTLY === '1';
+if (NIGHTLY) { app.setName('Collector Nightly'); app.setPath('userData', path.join(app.getPath('appData'), 'Collector Nightly')); }
 if (process.env.COLLECTOR_USERDATA) app.setPath('userData', process.env.COLLECTOR_USERDATA);
 const configFile = () => path.join(app.getPath('userData'), 'config.json');
 const readConfig = () => { try { return JSON.parse(fs.readFileSync(configFile(), 'utf8')); } catch { return {}; } };
 const writeConfig = c => { fs.mkdirSync(path.dirname(configFile()), { recursive: true }); fs.writeFileSync(configFile(), JSON.stringify(c, null, 1)); };
-const defaultLibrary = () => path.join(app.getPath('pictures'), 'Collector');
+const defaultLibrary = () => path.join(app.getPath('pictures'), NIGHTLY ? 'Collector Nightly' : 'Collector');
 
 let server = null, win = null, updater = null, nieuwSinds = null, signStatus = null;
 // Is de app door Apple gecontroleerd? Vraagt het aan macOS zelf (spctl); alleen in de gebouwde app.
@@ -42,7 +46,7 @@ function log(text) {
 }
 process.on('uncaughtException', e => log('Onverwachte fout: ' + (e.stack || e)));
 process.on('unhandledRejection', e => log('Onverwachte fout: ' + (e && e.stack || e)));
-const info = () => ({ nieuw: nieuwSinds, version: app.getVersion(), build: buildInfo.build || null, signed: signStatus, defaultLibrary: defaultLibrary(), mcp: { command: process.execPath, script: path.join(app.getAppPath(), 'mcp', 'server.js') }, firstRun: !readConfig().onboarded && !SMOKE && !UPDATE_TEST });
+const info = () => ({ test: NIGHTLY ? 'Nightly' : undefined, nieuw: nieuwSinds, version: app.getVersion(), build: buildInfo.build || null, signed: signStatus, defaultLibrary: defaultLibrary(), mcp: { command: process.execPath, script: path.join(app.getAppPath(), 'mcp', 'server.js') }, firstRun: !readConfig().onboarded && !SMOKE && !UPDATE_TEST });
 const showLog = () => { if (!fs.existsSync(logFile())) fs.writeFileSync(logFile(), ''); shell.showItemInFolder(logFile()); };
 const openSettings = () => { if (!win) createWindow(); win.show(); win.webContents.send('open-settings'); };
 
@@ -59,7 +63,7 @@ async function boot() {
   const cache = path.join(app.getPath('userData'), 'Collector-miniaturen');
   for (;;) {
     try {
-      server = await start({ library, cache, port: SMOKE ? 0 : 4317, onInfo: info, onLog: log, fetch: (u, o) => net.fetch(u, o) }); // net volgt de proxy-instellingen van de Mac
+      server = await start({ library, cache, port: SMOKE ? 0 : NIGHTLY ? 4318 : 4317, onInfo: info, onLog: log, fetch: (u, o) => net.fetch(u, o) }); // net volgt de proxy-instellingen van de Mac
       break;
     } catch (e) {
       if (e.code === 'EADDRINUSE') { server = await start({ library, cache, port: 0, onInfo: info, onLog: log }); break; }
@@ -185,7 +189,7 @@ else {
     if (!SMOKE && !UPDATE_TEST) try { nieuwSinds = nieuw.nieuwSinds({ readConfig, writeConfig, version: process.env.COLLECTOR_FAKE_VERSION || app.getVersion(), changesFile: path.join(app.getAppPath(), 'WIJZIGINGEN.md') }); } catch (e) { log('Wat is er nieuw: ' + e.message); }
     if (!await boot()) return;
     if (!SMOKE && !UPDATE_TEST) checkSigning();
-    updater = new Updater({ log, currentVersion: process.env.COLLECTOR_FAKE_VERSION || app.getVersion() });
+    updater = new Updater({ log, currentVersion: process.env.COLLECTOR_FAKE_VERSION || app.getVersion(), nightly: NIGHTLY ? { build: Number(buildInfo.build) || 0 } : null });
     updater.onChange(() => { if (win && !win.isDestroyed()) win.webContents.send('update-state', updateInfo()); });
     buildMenu();
     createWindow();
@@ -202,7 +206,7 @@ else {
       return;
     }
     app.on('activate', () => { if (!win) createWindow(); });
-    telling = new Telling({ readConfig, writeConfig, version: app.getVersion(), log, enabled: (app.isPackaged || !!process.env.COLLECTOR_PING_URL) && process.env.COLLECTOR_NO_PING !== '1' });
+    telling = new Telling({ readConfig, writeConfig, version: app.getVersion(), log, enabled: !NIGHTLY && (app.isPackaged || !!process.env.COLLECTOR_PING_URL) && process.env.COLLECTOR_NO_PING !== '1' });
     telling.focus(!!(win && win.isFocused()));
     app.on('browser-window-focus', () => telling.focus(true)); app.on('browser-window-blur', () => telling.focus(false));
     setTimeout(() => telling.start().catch(() => {}), 2500);

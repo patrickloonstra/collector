@@ -3388,7 +3388,7 @@ async function start() {
     document.body.replaceChildren(h('div', { class: 'empty' }, h('h2', { text: 'Opslag niet beschikbaar' }), h('p', { text: 'Collector bewaart alles in je browser (IndexedDB). In deze browser of privémodus is dat uitgeschakeld.' })));
     return;
   }
-  if (DB.info && DB.info.test) { document.title = 'Collector (test)'; document.body.append(h('div', { class: 'testlabel', title: 'Testversie met een eigen testbibliotheek. Je echte bibliotheek wordt niet aangeraakt.', text: 'TEST' })); }
+  if (DB.info && DB.info.test) { const naam = typeof DB.info.test === 'string' ? DB.info.test : 'Test'; document.title = 'Collector ' + naam; document.body.append(h('div', { class: 'testlabel', title: naam + ': testversie met een eigen bibliotheek. Je gewone Collector en je echte bibliotheek worden niet aangeraakt.', text: naam })); }
   [state.libs, state.items, state.spaces, state.cols] = await Promise.all([DB.all('libs'), DB.all('items'), DB.all('spaces'), DB.all('cols')]);
   if (DB.http) DB.get('meta', 'mcp').then(v => { if (v && v.on) assistantShown = true; }, () => {});
   state.items.sort((a, b) => b.created - a.created);

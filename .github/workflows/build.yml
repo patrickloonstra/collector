@@ -8,23 +8,41 @@ on:
 permissions:
   contents: write
 
+# Twee apps uit dezelfde code:
+#  - Collector (stabiel): wat iedereen downloadt. Alleen een nieuwe release als de versie in package.json nieuw is.
+#  - Collector Nightly: de testapp, na elke push opnieuw gebouwd en neergezet bij de voorlopige release "nightly".
+#    Eigen naam, icoon, bibliotheekmap en bijwerkkanaal; de gewone app ziet hem nooit.
 jobs:
   mac:
+    name: ${{ matrix.variant }}
     runs-on: macos-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [stabiel, nightly]
+    concurrency:
+      group: collector-${{ matrix.variant }}-${{ matrix.variant == 'nightly' && 'nightly' || github.ref }}
+      cancel-in-progress: ${{ matrix.variant == 'nightly' }}
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      COLLECTOR_NIGHTLY: ${{ matrix.variant == 'nightly' && '1' || '' }}
+      APP: ${{ matrix.variant == 'nightly' && 'Collector Nightly' || 'Collector' }}
       HAS_DEVELOPER_ID: ${{ secrets.CSC_LINK != '' && secrets.APPLE_API_KEY_P8 != '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 10   # voor de lijst met laatste wijzigingen bij de Nightly
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - name: Test de MCP-koppeling
+        if: ${{ matrix.variant == 'stabiel' }}
         run: node test/mcp.js
       - name: Test de anonieme telling (app en server; slaat over als php ontbreekt)
+        if: ${{ matrix.variant == 'stabiel' }}
         run: node test/telling.js
       - name: Zet het buildnummer in de app
         run: echo '{"build":${{ github.run_number }},"sha":"${{ github.sha }}"}' > app/build.json
@@ -61,23 +79,26 @@ jobs:
       - name: Controleer de ondertekening door Apple (alleen met Developer ID)
         if: ${{ env.HAS_DEVELOPER_ID == 'true' }}
         run: |
-          codesign --verify --deep --strict --verbose=2 dist/mac-arm64/Collector.app
-          spctl --assess --type execute --verbose=4 dist/mac-arm64/Collector.app
-          xcrun stapler validate dist/mac-arm64/Collector.app
+          codesign --verify --deep --strict --verbose=2 "dist/mac-arm64/$APP.app"
+          spctl --assess --type execute --verbose=4 "dist/mac-arm64/$APP.app"
+          xcrun stapler validate "dist/mac-arm64/$APP.app"
       - name: Zelftest van de gebouwde app op een Mac
         timeout-minutes: 3
         run: |
           T=$(mktemp -d)
-          codesign --verify --deep --strict dist/mac-arm64/Collector.app
-          COLLECTOR_SMOKE=1 COLLECTOR_LIBRARY="$T/lib" COLLECTOR_USERDATA="$T/ud" dist/mac-arm64/Collector.app/Contents/MacOS/Collector
+          codesign --verify --deep --strict "dist/mac-arm64/$APP.app"
+          COLLECTOR_SMOKE=1 COLLECTOR_LIBRARY="$T/lib" COLLECTOR_USERDATA="$T/ud" "dist/mac-arm64/$APP.app/Contents/MacOS/$APP"
           ls -la "$T/lib" "$T/lib/Beelden"
       - name: Test de gebouwde app via het echte venster (bestanden kiezen, slepen, instellingen)
+        if: ${{ matrix.variant == 'stabiel' }}
         timeout-minutes: 5
         run: COLLECTOR_APP_BIN="$PWD/dist/mac-arm64/Collector.app/Contents/MacOS/Collector" node test/app.js
       - name: Test het bijwerken op de Mac (oude versie werkt zichzelf bij naar een nieuwe)
+        if: ${{ matrix.variant == 'stabiel' }}
         timeout-minutes: 6
         run: node test/update-mac.js dist/mac-arm64/Collector.app
       - name: Controleer het installatievenster (achtergrond en snelkoppeling naar Programma's)
+        if: ${{ matrix.variant == 'stabiel' }}
         run: |
           V=$(node -p "require('./package.json').version")
           hdiutil attach "dist/Collector-$V.dmg" -nobrowse -readonly -mountpoint /tmp/collector-dmg
@@ -85,15 +106,32 @@ jobs:
           test -d /tmp/collector-dmg/Collector.app && test -L /tmp/collector-dmg/Applications && ls /tmp/collector-dmg/.background | grep -q .
           hdiutil detach /tmp/collector-dmg
       - name: Pak de browserextensie in
+        if: ${{ matrix.variant == 'stabiel' }}
         run: cd extension && zip -q -r ../dist/Collector-extensie.zip .
       - uses: actions/upload-artifact@v4
         with:
-          name: Collector-mac
+          name: ${{ matrix.variant == 'nightly' && 'Collector-Nightly-mac' || 'Collector-mac' }}
           path: |
             dist/*.dmg
             dist/*.zip
           if-no-files-found: error
+      - name: Zet de Nightly klaar (voorlopige release "nightly", vervangt de vorige)
+        if: ${{ matrix.variant == 'nightly' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Testversie van Collector, build ${{ github.run_number }}, van \`${GITHUB_REF_NAME}\` (${GITHUB_SHA::7})."
+            echo
+            echo "Een aparte app naast de gewone Collector, met een eigen bibliotheek (Afbeeldingen/Collector Nightly). Niet voor gebruikers."
+            echo
+            git log -5 --format='- %s' "$GITHUB_SHA"
+          } > nightly.md
+          gh release delete nightly --cleanup-tag --yes >/dev/null 2>&1 || true
+          gh release create nightly dist/Collector-Nightly.dmg dist/Collector-Nightly.zip \
+            --target "$GITHUB_SHA" --prerelease --title "Collector Nightly build ${{ github.run_number }}" --notes-file nightly.md
       - name: Breng uit als de versie in package.json nieuw is
+        if: ${{ matrix.variant == 'stabiel' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

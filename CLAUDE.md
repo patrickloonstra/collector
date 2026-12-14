@@ -99,6 +99,12 @@ Elke push bouwt en test de app via GitHub Actions op een Mac (Apple Silicon, bew
 
 De repo is openbaar, en dat moet zo blijven: de app leest de lijst met releases zonder in te loggen om zichzelf bij te werken. Zet dus nooit geheimen in deze repo. Ondertekenen: `build/config.js` kiest. Zonder Apple-geheimen is de app alleen lokaal ("ad hoc") ondertekend (`build/adhoc-sign.js`) en moet de gebruiker hem de eerste keer via Systeeminstellingen > Privacy en beveiliging openen. Met de GitHub-geheimen `CSC_LINK` en `CSC_KEY_PASSWORD` (Developer ID Application-certificaat, .p12 als base64) en `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`, `APPLE_API_KEY_P8` (App Store Connect-sleutel) wordt hij echt ondertekend en genotariseerd (verharde runtime, `build/entitlements.mac.plist`) en opent hij zonder waarschuwing; de workflow controleert dat met `spctl` en `stapler`. De gebruiker heeft besloten tot een Developer-account (december 2026). Bewust niet in de Mac App Store: de sandbox botst met de vrije bibliotheekmap, de eigen bijwerkfunctie, de lokale motor voor de extensie en de MCP-server.
 
+## Twee apps: Collector en Collector Nightly
+
+- **Collector** (stabiel) is wat iedereen downloadt (`releases/latest`). Alleen een nieuwe versie in `package.json` geeft een release.
+- **Collector Nightly** is de testapp van de gebruiker met nieuw werk. Elke push bouwt hem opnieuw (tweede job in de workflow, `COLLECTOR_NIGHTLY=1`) en zet hem bij de voorlopige release `nightly` (`Collector-Nightly.dmg`, `.zip`). Volledig gescheiden: eigen naam en bundel-id (`nl.patrickloonstra.collector.nightly`), donkergroen icoon (`build/icon-nightly.svg`/`.png`, zelfde logo), eigen instellingen (`userData` "Collector Nightly"), eigen bibliotheek (`~/Pictures/Collector Nightly`), poort 4318 (de extensie praat alleen met de gewone app op 4317), label "Nightly" bovenin, geen anonieme telling. Hij werkt zichzelf bij via de release `nightly` op buildnummer (`checkNightly` in `app/updater.js`, `CFBundleVersion` = buildnummer). De gewone app slaat voorlopige releases over en ziet de Nightly nooit.
+- Nieuw werk: eerst in de Nightly laten testen, daarna versie verhogen voor een echte release.
+
 ## De website
 
 De landingspagina met demo staat op `dev.patrickloonstra.nl/collector` (repo `patrickloonstra/dev`, map `collector/`). De bron staat hier in `site/`; op dev staat alleen het resultaat.

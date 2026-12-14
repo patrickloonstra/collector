@@ -7,7 +7,7 @@ elke maand iets nieuws bij, zodat zichtbaar is dat Collector leeft. Bovenaan wat
 
 - **Beta-basis: versie 0.1.17** (tag en release `v0.1.17`). Die staat bij de lezers van Good Monday en wordt echt gebruikt. Alles daarna vergelijken we met deze versie.
 - **Elke twee weken een release**, in logische stappen, met een update in Good Monday over hoe het met de app gaat.
-- Eerst lokaal testen met de testversie (`npm run testversie`, http://localhost:4318, eigen testbibliotheek), pas daarna versie verhogen en uitbrengen.
+- Eerst testen in **Collector Nightly** (aparte app, na elke push nieuw, download bij de release `nightly` op GitHub), pas daarna versie verhogen en uitbrengen.
 
 Stappen:
 1. **Links plakken als kaart** (gebouwd, nog niet uitgebracht): een link kopiëren en ⌘V in Collector geeft een kaart met voorbeeldbeeld, titel, site en beschrijving. Een link naar een beeld wordt een echt beeld. Test: `node test/links.js`.

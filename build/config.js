@@ -15,4 +15,14 @@ if (process.env.CSC_LINK || process.env.COLLECTOR_SIGN) {
   cfg.mac.entitlementsInherit = 'build/entitlements.mac.plist';
   cfg.mac.notarize = !!process.env.APPLE_API_KEY;
 }
+// Nightly: een aparte testapp naast de gewone. Eigen naam, eigen bundel-id (dus eigen instellingen, map en bijwerkkanaal).
+if (process.env.COLLECTOR_NIGHTLY === '1') {
+  cfg.appId = 'nl.patrickloonstra.collector.nightly';
+  cfg.productName = 'Collector Nightly';
+  cfg.extraMetadata = { ...(cfg.extraMetadata || {}), productName: 'Collector Nightly' };
+  cfg.buildVersion = String(process.env.GITHUB_RUN_NUMBER || '0'); // het buildnummer: daarmee ziet de Nightly dat er een nieuwere is
+  cfg.mac.icon = 'build/icon-nightly.png';
+  cfg.mac.artifactName = 'Collector-Nightly.${ext}';
+  cfg.dmg = { ...cfg.dmg, title: 'Collector Nightly' };
+}
 module.exports = cfg;
