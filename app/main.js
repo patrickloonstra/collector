@@ -15,7 +15,17 @@ const readConfig = () => { try { return JSON.parse(fs.readFileSync(configFile(),
 const writeConfig = c => { fs.mkdirSync(path.dirname(configFile()), { recursive: true }); fs.writeFileSync(configFile(), JSON.stringify(c, null, 1)); };
 const defaultLibrary = () => path.join(app.getPath('pictures'), 'Collector');
 
-let server = null, win = null, updater = null, nieuwSinds = null;
+let server = null, win = null, updater = null, nieuwSinds = null, signStatus = null;
+// Is de app door Apple gecontroleerd? Vraagt het aan macOS zelf (spctl); alleen in de gebouwde app.
+function checkSigning() {
+  if (process.platform !== 'darwin' || !app.isPackaged) return;
+  const bundle = path.resolve(process.execPath, '..', '..', '..');
+  require('child_process').execFile('/usr/sbin/spctl', ['--assess', '--type', 'execute', '-vv', bundle], { timeout: 20000 }, (err, out, errOut) => {
+    const t = String(out || '') + String(errOut || '');
+    signStatus = /source=Notarized Developer ID/.test(t) ? 'notarized' : /source=Developer ID/.test(t) ? 'developer' : 'local';
+    log('Ondertekening: ' + signStatus);
+  });
+}
 const RELEASES = 'https://github.com/patrickloonstra/collector/releases';
 const buildInfo = (() => { try { return require('./build.json'); } catch { return {}; } })();
 
@@ -32,7 +42,7 @@ function log(text) {
 }
 process.on('uncaughtException', e => log('Onverwachte fout: ' + (e.stack || e)));
 process.on('unhandledRejection', e => log('Onverwachte fout: ' + (e && e.stack || e)));
-const info = () => ({ nieuw: nieuwSinds, version: app.getVersion(), build: buildInfo.build || null, defaultLibrary: defaultLibrary(), mcp: { command: process.execPath, script: path.join(app.getAppPath(), 'mcp', 'server.js') }, firstRun: !readConfig().onboarded && !SMOKE && !UPDATE_TEST });
+const info = () => ({ nieuw: nieuwSinds, version: app.getVersion(), build: buildInfo.build || null, signed: signStatus, defaultLibrary: defaultLibrary(), mcp: { command: process.execPath, script: path.join(app.getAppPath(), 'mcp', 'server.js') }, firstRun: !readConfig().onboarded && !SMOKE && !UPDATE_TEST });
 const showLog = () => { if (!fs.existsSync(logFile())) fs.writeFileSync(logFile(), ''); shell.showItemInFolder(logFile()); };
 const openSettings = () => { if (!win) createWindow(); win.show(); win.webContents.send('open-settings'); };
 
@@ -174,6 +184,7 @@ else {
   app.whenReady().then(async () => {
     if (!SMOKE && !UPDATE_TEST) try { nieuwSinds = nieuw.nieuwSinds({ readConfig, writeConfig, version: process.env.COLLECTOR_FAKE_VERSION || app.getVersion(), changesFile: path.join(app.getAppPath(), 'WIJZIGINGEN.md') }); } catch (e) { log('Wat is er nieuw: ' + e.message); }
     if (!await boot()) return;
+    if (!SMOKE && !UPDATE_TEST) checkSigning();
     updater = new Updater({ log, currentVersion: process.env.COLLECTOR_FAKE_VERSION || app.getVersion() });
     updater.onChange(() => { if (win && !win.isDestroyed()) win.webContents.send('update-state', updateInfo()); });
     buildMenu();

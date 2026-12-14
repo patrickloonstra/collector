@@ -38,7 +38,24 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
         run: |
-          if [ -n "$CSC_LINK" ]; then export CSC_IDENTITY_AUTO_DISCOVERY=true; fi
+          if [ -n "$CSC_LINK" ]; then
+            # Zelf in een eigen sleutelhanger zetten: de ingebouwde stap van electron-builder faalt op de nieuwste macOS-runner.
+            K="$RUNNER_TEMP/collector.keychain-db"; KP=$(uuidgen)
+            printf '%s' "$CSC_LINK" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+            security create-keychain -p "$KP" "$K"
+            security set-keychain-settings -lut 21600 "$K"
+            security unlock-keychain -p "$KP" "$K"
+            security import "$RUNNER_TEMP/cert.p12" -k "$K" -P "$CSC_KEY_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$KP" "$K" >/dev/null
+            security list-keychains -d user -s "$K" $(security list-keychains -d user | tr -d '"')
+            rm -f "$RUNNER_TEMP/cert.p12"
+            security find-identity -v -p codesigning "$K"
+            export CSC_NAME=$(security find-identity -v -p codesigning "$K" | sed -n 's/.*"Developer ID Application: \(.*\)"/\1/p' | head -1)
+            [ -n "$CSC_NAME" ] || { echo "Geen Developer ID Application-certificaat in het .p12 gevonden"; exit 1; }
+            export COLLECTOR_SIGN=1
+            unset CSC_LINK CSC_KEY_PASSWORD
+            export CSC_IDENTITY_AUTO_DISCOVERY=true
+          fi
           if [ -n "$APPLE_API_KEY_P8" ]; then printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/apple-api.p8"; export APPLE_API_KEY="$RUNNER_TEMP/apple-api.p8"; fi
           npm run dist
       - name: Controleer de ondertekening door Apple (alleen met Developer ID)

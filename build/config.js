@@ -7,7 +7,7 @@
  */
 const pkg = require('../package.json');
 const cfg = JSON.parse(JSON.stringify(pkg.build));
-if (process.env.CSC_LINK) {
+if (process.env.CSC_LINK || process.env.COLLECTOR_SIGN) {
   delete cfg.mac.identity;                       // het certificaat uit CSC_LINK gebruiken
   cfg.mac.hardenedRuntime = true;                // verplicht voor notariseren
   cfg.mac.gatekeeperAssess = false;

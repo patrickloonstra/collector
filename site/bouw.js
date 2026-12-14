@@ -63,7 +63,7 @@ fs.writeFileSync(path.join(out, 'wijzigingen', 'index.html'), fill(`<!doctype ht
 <html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wat is er nieuw · Collector</title><meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="../site.css"><base href="../"></head><body>
-<header class="nav"><a class="brand" href="./"><img src="assets/icon.svg" alt="" width="26" height="26"><span>Collector</span></a><nav aria-label="Pagina"><a href="./#demo">Demo</a><a href="./#kopen">Prijs</a></nav><a class="btn dark small" href="__DMG__">Download</a></header>
+<header class="nav"><a class="brand" href="./"><img src="assets/icon.svg" alt="" width="26" height="26"><span>Collector</span></a><nav aria-label="Pagina"><a href="./#demo">Demo</a><a href="./#testversie">Testversie</a></nav><a class="btn dark small" href="__DMG__">Download</a></header>
 <main class="log"><h1>Wat is er nieuw</h1><p class="lead">Collector werkt zichzelf bij. Hier lees je wat er per versie veranderde.</p>
 ${log}
 </main><footer><p>Gemaakt door <a href="https://patrickloonstra.nl">Patrick Loonstra</a></p><p class="fine">Versie __VERSION__ · gepubliceerd __PUBDATE__ · bron __COMMIT__</p></footer></body></html>`));
