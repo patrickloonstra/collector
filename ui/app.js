@@ -441,6 +441,26 @@ async function addLink(url, remoteImage, meta = {}) {
   state.items.unshift(item);
   return item;
 }
+/** Hexcodes in geplakte tekst: "#F5A800", "f5a800, #fe6100" of één per regel. Alleen als er verder niets in staat. */
+function hexList(text) {
+  const parts = String(text || '').trim().split(/[\s,;|]+/).filter(Boolean);
+  if (!parts.length || parts.length > 24) return null;
+  const out = [];
+  for (const raw of parts) {
+    const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(raw);
+    if (!m || (!raw.startsWith('#') && !/[a-f]/i.test(m[1]) && parts.length === 1 && m[1].length === 3)) return null; // "123" is gewoon een getal
+    const x = m[1].length === 3 ? m[1].replace(/./g, c => c + c) : m[1];
+    out.push('#' + x.toUpperCase());
+  }
+  return out;
+}
+const colorPalette = cs => cs.map(c => ({ hex: c.toLowerCase(), pct: Math.round(100 / cs.length) }));
+/** Een kleur of een kleurcombinatie als kaart. */
+async function addColor(colors) {
+  const item = { id: uid(), lib: state.libId, type: 'color', colors, title: '', note: '', source: '', cols: curCols(), tags: [], auto: ['kleur'], palette: colorPalette(colors), created: Date.now() };
+  await DB.put('items', item); state.items.unshift(item);
+  return item;
+}
 async function addNote(text) {
   const item = { id: uid(), lib: state.libId, type: 'note', text: String(text).slice(0, 20000), title: '', note: '', source: '', cols: curCols(), tags: [], auto: ['notitie'], palette: [], created: Date.now() };
   await DB.put('items', item); state.items.unshift(item);
@@ -861,7 +881,13 @@ function libMenu() {
 }
 
 // ---------- Raster ----------
+const inkt = hex => { const n = parseInt(hex.slice(1), 16), l = (((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114) / 255; return l > 0.6 ? 'rgba(0,0,0,.72)' : 'rgba(255,255,255,.9)'; };
+function colorCard(it) {
+  const cs = it.colors || [];
+  return h('div', { class: 'linkcard colorcard' + (cs.length > 1 ? ' multi' : '') }, cs.map(c => h('div', { class: 'cc-band', style: { background: c, color: inkt(c) } }, h('span', { text: c }))));
+}
 function linkCard(it) {
+  if (it.type === 'color') return colorCard(it);
   if (it.type === 'note') return h('div', { class: 'linkcard notecard' }, h('div', { class: 'notetext', text: it.text || '' }));
   const dom = domainOf(it.url) || it.url, rich = it.preview || it.desc || it.icon;
   if (!rich) return h('div', { class: 'linkcard' },
@@ -880,7 +906,7 @@ function linkCard(it) {
   return card;
 }
 function thumbEl(it) {
-  if (it.type === 'link' && !it.remote) return linkCard(it);
+  if ((it.type === 'link' && !it.remote) || it.type === 'color' || it.type === 'note') return linkCard(it);
   const img = h('img', { alt: it.title || '', loading: 'lazy', decoding: 'async', draggable: 'false' });
   if (it.remote) { img.referrerPolicy = 'no-referrer'; img.src = it.remote; }
   else blobUrl('thumb', it.id).then(u => { img.src = u; });
@@ -890,7 +916,7 @@ let lastVisible = [];
 function stackCard(name, sub, items, onclick) {
   const stack = h('span', { class: 'stack' });
   items.slice(0, 4).forEach((it, i) => {
-    const el = it.type === 'image' || it.remote ? thumbEl(it) : h('span', { class: 'stack-link', text: domainOf(it.url) || 'link' });
+    const el = it.type === 'image' || it.remote || it.type === 'color' ? thumbEl(it) : h('span', { class: 'stack-link', text: domainOf(it.url) || 'link' });
     el.classList.add('s' + i); stack.append(el);
   });
   return h('button', { type: 'button', class: 'ccard', onclick }, stack, h('span', { class: 'ccard-name', text: name }), h('span', { class: 'ccard-count', text: sub }));
@@ -1162,7 +1188,7 @@ function openDetail(id, mode) {
   const panel = h('div', { class: 'detail-panel' + (infoMin ? ' min' : '') },
       h('div', { class: 'detail-head' },
         h('span', { class: 'pos', text: idx > -1 ? (idx + 1) + ' van ' + lastVisible.length : '' }),
-        h('span', { class: 'ttl', text: it.title || (it.type === 'note' ? 'Notitie' : it.type === 'link' ? domainOf(it.url) : 'Beeld') }),
+        h('span', { class: 'ttl', text: it.title || (it.type === 'note' ? 'Notitie' : it.type === 'link' ? domainOf(it.url) : it.type === 'color' ? ((it.colors || []).length > 1 ? 'Kleurcombinatie' : 'Kleur') : 'Beeld') }),
         h('button', { type: 'button', class: 'icon-btn like' + (it.liked ? ' on' : ''), 'data-id': it.id, title: 'Love (L)', 'aria-label': 'Love', 'aria-pressed': it.liked ? 'true' : 'false', onclick: () => toggleLike(it.id) }, '♥'),
         h('button', { type: 'button', class: 'icon-btn', title: 'In- of uitklappen', 'aria-label': 'Infovenster in- of uitklappen', onclick: () => { infoMin = !infoMin; panel.classList.toggle('min', infoMin); } }, '–'),
         h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Sluiten', onclick: shut }, '×')),
@@ -1171,7 +1197,8 @@ function openDetail(id, mode) {
       colField,
       h('div', { class: 'field' }, h('span', { class: 'lbl', text: 'Tags' }), tagbox),
       h('div', { class: 'field' }, h('label', { for: 'dNote', text: 'Notitie' }), h('textarea', { id: 'dNote', placeholder: 'Waarom bewaar je dit?', oninput: e => { it.note = e.target.value; save(); } }, it.note || '')),
-      it.type !== 'note' && h('div', { class: 'field' }, h('label', { for: 'dMaker', text: 'Maker' }), h('input', { id: 'dMaker', type: 'text', value: it.maker || '', placeholder: 'Wie heeft het gemaakt?', oninput: e => { const v = e.target.value.trim(); if (v) it.maker = v; else delete it.maker; save(); } })),
+      it.type === 'color' && h('div', { class: 'field' }, h('label', { for: 'dColors', text: 'Kleuren' }), h('input', { id: 'dColors', type: 'text', value: (it.colors || []).join(' '), placeholder: '#F5A800 #FE6100', onchange: async e => { const cs = hexList(e.target.value); if (!cs) return toast('Dat zijn geen hexcodes'); it.colors = cs; it.palette = colorPalette(cs); await DB.put('items', it); renderAll(); openDetail(it.id); } })),
+      it.type !== 'note' && it.type !== 'color' && h('div', { class: 'field' }, h('label', { for: 'dMaker', text: 'Maker' }), h('input', { id: 'dMaker', type: 'text', value: it.maker || '', placeholder: 'Wie heeft het gemaakt?', oninput: e => { const v = e.target.value.trim(); if (v) it.maker = v; else delete it.maker; save(); } })),
       h('div', { class: 'field' }, h('label', { for: 'dSrc', text: 'Bron' }), h('input', { id: 'dSrc', type: 'url', value: it.source || '', placeholder: 'https://', oninput: e => { it.source = e.target.value.trim(); if (it.type === 'link') it.url = it.source; save(); } })),
       simField,
       meta,
@@ -1829,7 +1856,7 @@ function renderTray() {
   if (!items.length) g.append(h('p', { class: 'nav-empty', text: 'Je bibliotheek is nog leeg.' }));
   for (const it of items) {
     const b = h('button', { type: 'button', draggable: 'true', 'data-id': it.id, title: 'Klik of sleep naar het canvas', onclick: async () => { await addToCol(sp.space, [it.id]); const c = viewCenter(); const n = nodeFor(it, 0, 0); n.x = Math.round(c.x - n.w / 2 + (Math.random() - .5) * 60); n.y = Math.round(c.y - n.h / 2 + (Math.random() - .5) * 60); addNode(n); } });
-    if (it.type === 'image' || it.remote) b.append(thumbEl(it)); else b.append(h('div', { class: 't-link', text: domainOf(it.url) || it.url }));
+    if (it.type === 'image' || it.remote || it.type === 'color') b.append(thumbEl(it)); else b.append(h('div', { class: 't-link', text: domainOf(it.url) || it.url }));
     g.append(b);
   }
 }
@@ -1947,6 +1974,11 @@ async function exportSpace() {
     let drawn = false;
     if (it.type === 'image') {
       try { const bmp = await loadBitmap(await DB.get('fulls', it.id)); x.drawImage(bmp, n.x, n.y, n.w, n.h); drawn = true; } catch { /* valt terug op kaart */ }
+    }
+    if (!drawn && it.type === 'color' && (it.colors || []).length) {
+      const cs = it.colors, bw = n.w / cs.length;
+      cs.forEach((c, k) => { x.fillStyle = c; x.fillRect(n.x + k * bw, n.y, Math.ceil(bw), n.h); });
+      drawn = true;
     }
     if (!drawn) {
       x.fillStyle = '#ffffff'; x.fillRect(n.x, n.y, n.w, n.h);
@@ -2831,7 +2863,7 @@ function renderBak() {
   fan.style.setProperty('--n', show.length); fan.style.setProperty('--m', m); fan.style.setProperty('--zicht', zicht);
   show.forEach((it, i) => {
     const j = i - (show.length - m);
-    const t = h('button', { type: 'button', class: 'bak-card' + (j < 0 ? ' oud' : ''), title: 'Klik om groter te zien', 'aria-label': (it.title || 'Beeld') + ' groter bekijken', onclick: () => quickLook(it.id) }, visual(it) ? thumbEl(it) : h('span', { class: 'bak-text', text: it.type === 'note' ? 'Aa' : '↗' }));
+    const t = h('button', { type: 'button', class: 'bak-card' + (j < 0 ? ' oud' : ''), title: 'Klik om groter te zien', 'aria-label': (it.title || 'Beeld') + ' groter bekijken', onclick: () => quickLook(it.id) }, visual(it) || it.type === 'color' ? thumbEl(it) : h('span', { class: 'bak-text', text: it.type === 'note' ? 'Aa' : '↗' }));
     t.style.setProperty('--i', i); t.style.setProperty('--j', Math.max(0, j)); t.style.setProperty('--d', Math.abs(i - (show.length - 1) / 2)); t.style.setProperty('--r', ((i % 3) - 1) * 1.6 + 'deg');
     track.append(t);
   });
@@ -3211,6 +3243,8 @@ function initEvents() {
     const cd = e.clipboardData; if (!cd) return;
     if (typing && !(cd.files && cd.files.length)) return;
     const plain = (cd.getData('text/plain') || '').trim();
+    const hexes = !typing && !(cd.files && cd.files.length) && hexList(plain);
+    if (hexes) { e.preventDefault(); const out = [await addColor(hexes)]; landInSpace(out); afterAdd(out); return; }
     if (!(cd.files && cd.files.length) && !isUrl(plain) && !/<img/i.test(cd.getData('text/html') || '')) {
       if (!typing && plain && !sp.space) { e.preventDefault(); afterAdd([await addNote(plain)]); }
       return;
@@ -3354,6 +3388,7 @@ async function start() {
     document.body.replaceChildren(h('div', { class: 'empty' }, h('h2', { text: 'Opslag niet beschikbaar' }), h('p', { text: 'Collector bewaart alles in je browser (IndexedDB). In deze browser of privémodus is dat uitgeschakeld.' })));
     return;
   }
+  if (DB.info && DB.info.test) { document.title = 'Collector (test)'; document.body.append(h('div', { class: 'testlabel', title: 'Testversie met een eigen testbibliotheek. Je echte bibliotheek wordt niet aangeraakt.', text: 'TEST' })); }
   [state.libs, state.items, state.spaces, state.cols] = await Promise.all([DB.all('libs'), DB.all('items'), DB.all('spaces'), DB.all('cols')]);
   if (DB.http) DB.get('meta', 'mcp').then(v => { if (v && v.on) assistantShown = true; }, () => {});
   state.items.sort((a, b) => b.created - a.created);

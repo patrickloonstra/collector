@@ -29,7 +29,7 @@ async function load() {
 }
 function view(it, d) {
   return {
-    id: it.id, type: it.type === 'image' ? 'beeld' : it.type === 'note' ? 'notitie' : 'link',
+    id: it.id, type: it.type === 'image' ? 'beeld' : it.type === 'note' ? 'notitie' : it.type === 'color' ? 'kleur' : 'link',
     title: it.title || undefined, tags: [...(it.tags || []), ...(it.auto || [])],
     collections: (it.cols || []).map(id => (d.cols.find(c => c.id === id) || {}).name).filter(Boolean),
     source: it.source || undefined, note: it.note || undefined, text: it.text || undefined,
@@ -42,7 +42,7 @@ const text = v => ({ content: [{ type: 'text', text: typeof v === 'string' ? v :
 const tools = [
   { name: 'search_library', write: false,
     description: 'Zoek in de Collector-bibliotheek van de gebruiker (beelden, links en notities met ontwerpinspiratie). Zoekt in titel, tags, notitie, tekst, bron en collectienaam. Laat query weg om alles (of een hele collectie of tag) op te vragen. Geeft per item onder meer het bestandspad terug.',
-    inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Zoekwoorden; alle woorden moeten voorkomen' }, collection: { type: 'string', description: 'Naam van een collectie' }, tag: { type: 'string' }, type: { type: 'string', enum: ['beeld', 'link', 'notitie'] }, favorites: { type: 'boolean' }, unsorted: { type: 'boolean', description: 'Alleen items die nog in geen enkele collectie zitten' }, limit: { type: 'integer', minimum: 1, maximum: 200, default: 30 } } },
+    inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Zoekwoorden; alle woorden moeten voorkomen' }, collection: { type: 'string', description: 'Naam van een collectie' }, tag: { type: 'string' }, type: { type: 'string', enum: ['beeld', 'link', 'notitie', 'kleur'] }, favorites: { type: 'boolean' }, unsorted: { type: 'boolean', description: 'Alleen items die nog in geen enkele collectie zitten' }, limit: { type: 'integer', minimum: 1, maximum: 200, default: 30 } } },
     async run(a) {
       const d = await load();
       let list = d.items.map(i => view(i, d));

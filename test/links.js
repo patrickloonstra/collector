@@ -71,6 +71,19 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   const link = items.find(i => i.title === 'Kleur in de Stijl & daarna');
   ok(link && link.type === 'link' && link.preview && link.desc && link.source === S + '/artikel', 'de kaart staat in collector.json met bron en beschrijving');
   ok(fs.readdirSync(path.join(tmp, 'lib', 'Beelden')).length === voor + 1, 'alleen het losse beeld staat als bestand in Beelden/ (kaarten niet)');
+  // Kleuren: een hexcode plakken geeft een kleurkaart, meerdere codes een combinatie.
+  await plak('#F5A800');
+  await plak('f5a800, #FE6100\n#062b1e');
+  await plak('123'); // gewoon een getal: geen kleur
+  await p.waitForFunction(() => document.querySelectorAll('.colorcard').length >= 2, null, { timeout: 8000 });
+  await p.waitForTimeout(1500);
+  const lib2 = JSON.parse(fs.readFileSync(path.join(tmp, 'lib', 'collector.json'), 'utf8'));
+  const kleuren = Object.values(lib2.items).filter(i => i.type === 'color');
+  ok(kleuren.length === 2 && kleuren.some(i => i.colors.join() === '#F5A800') && kleuren.some(i => i.colors.join() === '#F5A800,#FE6100,#062B1E'), 'hexcodes worden een kleur en een kleurcombinatie');
+  ok(kleuren.every(i => i.palette.length === i.colors.length), 'kleurkaarten tellen mee bij zoeken op kleur');
+  await p.fill('#q', '#fe6100'); await p.waitForTimeout(700);
+  ok(await p.evaluate(() => [...document.querySelectorAll('.wtile:not(.dim) .colorcard, .card .colorcard')].length > 0), 'zoeken op een hexcode vindt de combinatie');
+  await p.fill('#q', ''); await p.waitForTimeout(500);
   if (shots) await p.screenshot({ path: path.join(shots, 'links-wand.png') });
   await p.keyboard.press('Meta+2').catch(() => {}); await p.keyboard.press('Control+2').catch(() => {}); await p.waitForTimeout(800);
   if (shots) await p.screenshot({ path: path.join(shots, 'links-raster.png') });

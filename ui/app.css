@@ -858,3 +858,15 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px va
 .detail-stage .linkcard.rich, .redo-stage .linkcard.rich { width: min(520px, 100%); }
 .detail-stage .linkcard.rich .lc-title, .redo-stage .linkcard.rich .lc-title { font-size: 20px; -webkit-line-clamp: 4; }
 .detail-stage .linkcard.rich .lc-desc, .redo-stage .linkcard.rich .lc-desc { -webkit-line-clamp: 5; font-size: 14px; }
+
+/* Kleurkaart: één kleur, of een combinatie als banen naast elkaar */
+.linkcard.colorcard { display: flex; flex-direction: row; padding: 0; gap: 0; overflow: hidden; min-height: 120px; }
+.wtile > .linkcard.colorcard, .card > .linkcard.colorcard, .node .linkcard.colorcard { padding: 0; }
+.colorcard .cc-band { flex: 1 1 0; display: flex; align-items: flex-end; padding: 10px 12px; min-width: 0; }
+.colorcard .cc-band span { font-size: 12px; font-weight: 500; letter-spacing: .02em; white-space: nowrap; }
+.colorcard.multi .cc-band span { writing-mode: vertical-rl; transform: rotate(180deg); }
+.detail-stage .linkcard.colorcard, .redo-stage .linkcard.colorcard { width: min(560px, 90vw); height: min(420px, 60vh); border-radius: 12px; }
+.detail-stage .colorcard .cc-band span, .redo-stage .colorcard .cc-band span { writing-mode: horizontal-tb; transform: none; font-size: 14px; }
+
+/* Testversie: een rood label, zodat je nooit twijfelt in welke bibliotheek je zit */
+.testlabel { position: fixed; top: 14px; left: 50%; translate: -50% 0; z-index: 60; background: #d93025; color: #fff; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; pointer-events: none; }

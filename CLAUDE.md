@@ -15,10 +15,12 @@ Mac-app (Electron) voor beeldreferenties. De gebruiker is ontwerper, geen ontwik
 
 ## Testen
 
+- **Testversie voor de gebruiker:** `npm run testversie` start Collector in de browser op http://localhost:4318 met een eigen testbibliotheek (`~/Pictures/Collector Test`, cache in `~/.collector-test-cache`) en een rood TEST-label. De echte app en bibliotheek blijven onaangeroerd en mogen tegelijk open zijn. `npm run testversie -- nieuw` begint met een lege testbibliotheek. Laat nieuw werk hiermee testen vóór een release.
+
 - `node test/telling.js` test de anonieme telling, app-kant en serverkant samen (php nodig).
 
 - `node test/mcp.js` test de MCP-server (geen extra afhankelijkheden).
-- `node test/links.js` test linkkaarten met een nepwebsite op deze computer (Playwright met browsers nodig).
+- `node test/links.js` test linkkaarten en kleurkaarten (plakken) met een nepwebsite op deze computer (Playwright met browsers nodig).
 - `node test/run.js` test motor en interface in een echte browser (Playwright met browsers nodig; gebruikt `test/fixtures/`).
 - `node test/extension.js` test de extensie samen met de motor (Playwright met browsers nodig, poort 4317 moet vrij zijn).
 - `node test/app.js` test de echte app-schil via het venster: bestanden kiezen, slepen, instellingen, logboek. Op Linux met `xvfb-run -a`. Met `COLLECTOR_APP_BIN=<pad naar Collector>` test hij de gebouwde app; de workflow doet dat op de Mac.
@@ -39,6 +41,7 @@ Mac-app (Electron) voor beeldreferenties. De gebruiker is ontwerper, geen ontwik
 - De hoofdhandeling is beelden erin slepen; knoppen daarvoor blijven klein.
 - Meldingen (update, aanbieding, nieuws) zijn gestapelde kaartjes linksonder (`notes*`), weg te klikken en terug te lezen in Instellingen > Nieuws. Nieuws komt uit `site/nieuws.json` op de website; links mogen alleen naar patrickloonstra.nl wijzen.
 - **Linkkaarten** (`addUrl`, `addRichLink`, `linkCard`, motor `server/linkinfo.js`, routes `linkinfo` en `linkimage`): een geplakte of gesleepte link wordt een kaart met voorbeeldbeeld (`preview`, opgeslagen als miniatuur in de cache), titel, `site`, `desc`, `icon` (klein data-adres) en `color`. Een link naar een beeld wordt een echt beeld. De motor haalt alleen http(s) van openbare adressen op (controleert elke doorverwijzing, tijdslimiet, maximale grootte); tests zetten `linkAllowLocal` (of `COLLECTOR_LINK_LOCAL=1` bij `npm run serve`). In een losse browser zonder motor blijft het een eenvoudige kaart.
+- **Kleuren** (`hexList`, `addColor`, `colorCard`): geplakte tekst die alleen uit hexcodes bestaat (`#F5A800`, `f5a800, #fe6100`, één per regel) wordt een kleurkaart (`type: 'color'`, `colors`); meerdere codes samen zijn één kleurcombinatie. `palette` krijgt dezelfde kleuren, dus zoeken op kleur en de zijbalk werken mee. Codes aanpassen in het infovenster (veld Kleuren).
 - Rechtsklik op een beeld geeft een ruim menu om het aan een collectie toe te voegen (`itemMenu`).
 - Delen (`openShare`, `drawPolaroid`, `sharePdf`) maakt van een collectie een polaroid, een verhaal of een PDF. Alles wordt in de app zelf getekend; de PDF is met de hand opgebouwd (`buildPdf`), zonder bibliotheek.
 - **Anonieme telling** (`app/telling.js`, server `site/api/ping.php`, overzicht `site/api/overzicht.php`): een willekeurige installatiecode, sessiecode, versie, macOS-versie, chip, gebeurtenis (eerste-start, start, bijgewerkt met `van`, open elk kwartier, stop) en hoe lang de app open en voorop is. Nooit beelden, namen, mappen, zoektermen of wat iemand in de app doet; de server bewaart geen IP-adres en weigert andere velden. Uit te zetten in Instellingen > Anoniem meetellen (`telling` in de app-instellingen). Alleen in de gebouwde app (of met `COLLECTOR_PING_URL`); tests zetten `COLLECTOR_NO_PING=1` of sturen naar een eigen adres. Gegevens staan naast de webmap in `collector-data/` (één `.jsonl` per maand). Het overzicht vraagt een wachtwoord; de hash staat in `api/sleutel.php` in de dev-repo (blijft bewaard via `.keep-on-publish`) of in `collector-secrets.php` naast de webmap. Test: `node test/telling.js` (php nodig). Voeg nooit iets toe aan de telling zonder het hier en op de website (Vragen) te noemen.
