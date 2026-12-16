@@ -1,6 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <rect x="100" y="100" width="824" height="824" rx="186" fill="#062b1e"/>
   <rect x="100.5" y="100.5" width="823" height="823" rx="185.5" fill="none" stroke="#fff" stroke-opacity=".12"/>
+  <!-- Nightly: sterren op de nachtlucht, zodat je hem naast de gewone Collector meteen herkent -->
+  <g fill="#fff">
+    <circle cx="621" cy="202" r="6" fill-opacity="0.45"/>
+    <circle cx="415" cy="192" r="6" fill-opacity="0.6"/>
+    <circle cx="177" cy="464" r="2.5" fill-opacity="0.6"/>
+    <circle cx="749" cy="240" r="3" fill-opacity="0.45"/>
+    <circle cx="857" cy="184" r="3" fill-opacity="0.75"/>
+    <circle cx="221" cy="666" r="6" fill-opacity="0.45"/>
+    <circle cx="487" cy="819" r="3.5" fill-opacity="0.75"/>
+    <circle cx="398" cy="826" r="4.5" fill-opacity="0.45"/>
+    <circle cx="218" cy="345" r="2.5" fill-opacity="0.45"/>
+    <circle cx="792" cy="401" r="4.5" fill-opacity="0.75"/>
+    <circle cx="272" cy="235" r="2.5" fill-opacity="0.6"/>
+    <circle cx="790" cy="743" r="6" fill-opacity="0.75"/>
+    <circle cx="661" cy="864" r="4.5" fill-opacity="0.6"/>
+    <circle cx="340" cy="153" r="4.5" fill-opacity="0.75"/>
+    <circle cx="241" cy="772" r="6" fill-opacity="0.45"/>
+    <circle cx="839" cy="643" r="6" fill-opacity="0.9"/>
+    <circle cx="288" cy="863" r="4.5" fill-opacity="0.6"/>
+    <circle cx="858" cy="498" r="3.5" fill-opacity="0.45"/>
+    <circle cx="151" cy="808" r="3.5" fill-opacity="0.45"/>
+    <circle cx="170" cy="578" r="4.5" fill-opacity="0.6"/>
+    <circle cx="165" cy="729" r="2.5" fill-opacity="0.6"/>
+    <circle cx="529" cy="164" r="4.5" fill-opacity="0.6"/>
+    <circle cx="712" cy="789" r="2.5" fill-opacity="0.6"/>
+    <circle cx="822" cy="818" r="3" fill-opacity="0.9"/>
+    <circle cx="851" cy="309" r="2.5" fill-opacity="0.9"/>
+    <circle cx="315" cy="785" r="2.5" fill-opacity="0.75"/>
+    <path d="M258 240C261.96 258.04 261.96 258.04 280 262C261.96 265.96 261.96 265.96 258 284C254.04 265.96 254.04 265.96 236 262C254.04 258.04 254.04 258.04 258 240Z" fill-opacity=".95"/>
+    <path d="M790 754C792.88 767.12 792.88 767.12 806 770C792.88 772.88 792.88 772.88 790 786C787.12 772.88 787.12 772.88 774 770C787.12 767.12 787.12 767.12 790 754Z" fill-opacity=".95"/>
+  </g>
   <!-- Het logo uit Figma (Collector, "C / G — Sunset spokes"): 18 vlakke segmenten, geel naar oranje -->
   <g transform="translate(252 252) scale(2.1667)">
     <path d="M204.853 204.853C199.581 210.124 193.83 214.893 187.673 219.098L151.977 166.826C154.887 164.84 157.604 162.586 160.095 160.095L204.853 204.853Z" fill="#FE6100"/>

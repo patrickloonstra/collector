@@ -12,7 +12,8 @@ elke maand iets nieuws bij, zodat zichtbaar is dat Collector leeft. Bovenaan wat
 Stappen:
 1. **Links plakken als kaart** (gebouwd, nog niet uitgebracht): een link kopiëren en ⌘V in Collector geeft een kaart met voorbeeldbeeld, titel, site en beschrijving. Een link naar een beeld wordt een echt beeld. Test: `node test/links.js`.
 2. **Kleuren plakken** (gebouwd, nog niet uitgebracht): een hexcode plakken geeft een kleurkaart, meerdere codes samen een kleurcombinatie.
-3. Nog te kiezen.
+3. **GIF's spelen af** (gebouwd, nog niet uitgebracht).
+4. Nog te kiezen.
 
 ## Volgende sessie: Swift-app en certificeren (december 2026, zie ook OVERDRACHT.md)
 
@@ -51,7 +52,7 @@ Stand van zaken bij de overdracht:
 - [ ] **Maker en bron vanuit de browserextensie.** Elk beeld heeft nu een veld Maker naast Bron. De extensie moet die zelf invullen waar de pagina het zegt (auteur, `og:site_name`, credits op Behance, Dribbble, Are.na, musea).
 - [ ] **Herontdek als diavoorstelling.** De knop Herontdek rechtsboven speelt willekeurige beelden achter elkaar af, schermvullend, rustig overvloeiend. Spatie pauzeert, pijltjes vooruit en terug, L geeft een hartje, Esc stopt. Oudere en vergeten beelden komen vaker langs.
 - [ ] **Delen op socials, goed.** Polaroid, verhaal en PDF bestaan al. Wens: de maten die Instagram, LinkedIn en Pinterest echt gebruiken (1080×1350, 1080×1920, 1200×627, 1000×1500), een subtiele vermelding van Collector, en delen via het deelmenu van de Mac in plaats van eerst bewaren.
-- [ ] **GIF's die bewegen.** Nu bewaart Collector een GIF als stilstaand beeld. Hij moet ook bewegen op het canvas en in de snelle weergave.
+- [x] **GIF's die bewegen.** Een GIF speelt vanzelf af op het canvas, in Timeline en in de snelle weergave (niet bij "minder beweging").
 - [ ] **Video's toevoegen.** Korte filmpjes (MP4, MOV) bewaren als referentie, met een stilstaand beeld op het canvas dat speelt als je erover beweegt. Nu krijg je een melding dat video nog niet kan.
 - [ ] **Optimaliseren, uitgebreider.** Er is al "Ruimte besparen" in Instellingen (grote JPG's en PNG's worden WebP, maximaal 3200 px aan de langste kant). Wens: zelf kiezen hoe groot (volledige resolutie is niet nodig), JPG en PNG kunnen houden in plaats van WebP, en vooraf zien hoeveel het scheelt.
 - [ ] **Inzoomen, overal.** In de snelle weergave (spatie) kan het al. Ook op het canvas en in het infovenster inzoomen tot op de pixel, zodat een kleinere opslag geen gemis is.

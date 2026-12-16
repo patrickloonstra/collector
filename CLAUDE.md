@@ -61,6 +61,7 @@ Mac-app (Electron) voor beeldreferenties. De gebruiker is ontwerper, geen ontwik
 - Het updatekaartje zegt "Er staat een update voor je klaar" met één zin (`updSummary`): de gewone zin direct onder `## versie` in `WIJZIGINGEN.md` (die komt in de release-toelichting). Zet daar dus altijd één zin met het belangrijkste.
 - Het lege scherm is bewust kaal: één grote zin en drie knoppen, geen uitleg eronder.
 - Soort beeld (`renderSoort`, keuzelijst `#soort` naast sorteren): filtert op de soorten uit `AI_LABELS` die het lokale beeldmodel als tag zet.
+- GIF's spelen vanzelf af (`isGif` in `thumbEl`): eerst de stilstaande miniatuur, dan het echte bestand. Niet bij `prefers-reduced-motion`.
 - Ruimte besparen (`optimizeAll`) zet grote JPG's en PNG's om naar WebP; het origineel verhuist naar `Prullenbak/`.
 
 ## Beeldmerk en README
@@ -102,7 +103,7 @@ De repo is openbaar, en dat moet zo blijven: de app leest de lijst met releases 
 ## Twee apps: Collector en Collector Nightly
 
 - **Collector** (stabiel) is wat iedereen downloadt (`releases/latest`). Alleen een nieuwe versie in `package.json` geeft een release.
-- **Collector Nightly** is de testapp van de gebruiker met nieuw werk. Elke push bouwt hem opnieuw (tweede job in de workflow, `COLLECTOR_NIGHTLY=1`) en zet hem bij de voorlopige release `nightly` (`Collector-Nightly.dmg`, `.zip`). Volledig gescheiden: eigen naam en bundel-id (`nl.patrickloonstra.collector.nightly`), donkergroen icoon (`build/icon-nightly.svg`/`.png`, zelfde logo), eigen instellingen (`userData` "Collector Nightly"), eigen bibliotheek (`~/Pictures/Collector Nightly`), poort 4318 (de extensie praat alleen met de gewone app op 4317), label "Nightly" bovenin, geen anonieme telling. Hij werkt zichzelf bij via de release `nightly` op buildnummer (`checkNightly` in `app/updater.js`, `CFBundleVersion` = buildnummer). De gewone app slaat voorlopige releases over en ziet de Nightly nooit.
+- **Collector Nightly** is de testapp van de gebruiker met nieuw werk. Elke push bouwt hem opnieuw (tweede job in de workflow, `COLLECTOR_NIGHTLY=1`) en zet hem bij de voorlopige release `nightly` (`Collector-Nightly.dmg`, `.zip`). Volledig gescheiden: eigen naam en bundel-id (`nl.patrickloonstra.collector.nightly`), donkergroen icoon met sterren, een nachtlucht (`build/icon-nightly.svg`/`.png` en `ui/assets/icon-nightly.svg` voor splash, favicon en Instellingen; zelfde logo), eigen instellingen (`userData` "Collector Nightly"), eigen bibliotheek (`~/Pictures/Collector Nightly`), poort 4318 (de extensie praat alleen met de gewone app op 4317), label "Nightly" bovenin, geen anonieme telling. Hij werkt zichzelf bij via de release `nightly` op buildnummer (`checkNightly` in `app/updater.js`, `CFBundleVersion` = buildnummer). De gewone app slaat voorlopige releases over en ziet de Nightly nooit.
 - Nieuw werk: eerst in de Nightly laten testen, daarna versie verhogen voor een echte release.
 
 ## De website

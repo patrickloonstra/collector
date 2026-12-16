@@ -909,9 +909,14 @@ function thumbEl(it) {
   if ((it.type === 'link' && !it.remote) || it.type === 'color' || it.type === 'note') return linkCard(it);
   const img = h('img', { alt: it.title || '', loading: 'lazy', decoding: 'async', draggable: 'false' });
   if (it.remote) { img.referrerPolicy = 'no-referrer'; img.src = it.remote; }
-  else blobUrl('thumb', it.id).then(u => { img.src = u; });
+  else {
+    blobUrl('thumb', it.id).then(u => { if (!img.dataset.gif) img.src = u; });
+    // Een GIF speelt gewoon af: eerst de stilstaande miniatuur, dan het echte bestand (niet bij "minder beweging").
+    if (isGif(it) && !calm.matches) blobUrl('full', it.id).then(u => { if (u) { img.dataset.gif = '1'; img.src = u; } });
+  }
   return img;
 }
+const isGif = it => it.type === 'image' && /gif/i.test(it.mime || '');
 let lastVisible = [];
 function stackCard(name, sub, items, onclick) {
   const stack = h('span', { class: 'stack' });
@@ -3124,7 +3129,7 @@ function openSettings() {
     h('p', { class: 'set-help', style: { margin: 0 }, text: 'Bewaar een beeld vanaf elke website zonder de pagina te verlaten: rechtsklik op het beeld, of houd ⌥ ingedrukt en klik. Voor Zen, Firefox, Chrome, Arc, Brave en Edge.' }),
     h('div', { class: 'set-actions' }, h('a', { class: 'btn small', href: EXT_URL, target: '_blank', rel: 'noopener', style: { display: 'inline-flex', alignItems: 'center', textDecoration: 'none', marginLeft: 0 } }, 'Extensie downloaden'), btn('Zo installeer je hem', () => { close(); openCaptureHelp(); }))));
   body.append(row('Over Collector',
-    h('div', { class: 'about' }, h('img', { src: 'assets/icon.svg', alt: '' }),
+    h('div', { class: 'about' }, h('img', { src: DB.info && DB.info.test === 'Nightly' ? 'assets/icon-nightly.svg' : 'assets/icon.svg', alt: '' }),
       h('div', null, h('div', null, 'Gemaakt door ', h('a', { href: 'https://patrickloonstra.nl', target: '_blank', rel: 'noopener' }, 'Patrick Loonstra')),
         h('div', { class: 'set-help', style: { margin: '2px 0 0' }, text: 'Mis je iets, of heb je een idee? Laat het horen.' }))),
     h('div', { class: 'set-actions' }, h('a', { class: 'btn small', href: SHOP, target: '_blank', rel: 'noopener', style: { display: 'inline-flex', alignItems: 'center', textDecoration: 'none', marginLeft: 0 } }, 'Stuur een idee'),
@@ -3388,7 +3393,7 @@ async function start() {
     document.body.replaceChildren(h('div', { class: 'empty' }, h('h2', { text: 'Opslag niet beschikbaar' }), h('p', { text: 'Collector bewaart alles in je browser (IndexedDB). In deze browser of privémodus is dat uitgeschakeld.' })));
     return;
   }
-  if (DB.info && DB.info.test) { const naam = typeof DB.info.test === 'string' ? DB.info.test : 'Test'; document.title = 'Collector ' + naam; document.body.append(h('div', { class: 'testlabel', title: naam + ': testversie met een eigen bibliotheek. Je gewone Collector en je echte bibliotheek worden niet aangeraakt.', text: naam })); }
+  if (DB.info && DB.info.test) { const naam = typeof DB.info.test === 'string' ? DB.info.test : 'Test'; document.title = 'Collector ' + naam; if (naam === 'Nightly') { document.querySelectorAll('img[src="assets/icon.svg"]').forEach(i => { i.src = 'assets/icon-nightly.svg'; }); const fav = document.querySelector('link[rel=icon]'); if (fav) fav.href = 'assets/icon-nightly.svg'; document.documentElement.dataset.nightly = ''; } document.body.append(h('div', { class: 'testlabel', title: naam + ': testversie met een eigen bibliotheek. Je gewone Collector en je echte bibliotheek worden niet aangeraakt.', text: naam })); }
   [state.libs, state.items, state.spaces, state.cols] = await Promise.all([DB.all('libs'), DB.all('items'), DB.all('spaces'), DB.all('cols')]);
   if (DB.http) DB.get('meta', 'mcp').then(v => { if (v && v.on) assistantShown = true; }, () => {});
   state.items.sort((a, b) => b.created - a.created);

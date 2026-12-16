@@ -24,6 +24,7 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
     if (req.url === '/beeld.jpg') { res.writeHead(200, { 'Content-Type': 'image/jpeg' }); return res.end(fs.readFileSync(path.join(fx, 'poster-oranje.jpg'))); }
     if (req.url === '/los.jpg') { res.writeHead(200, { 'Content-Type': 'image/jpeg' }); return res.end(Buffer.concat([fs.readFileSync(path.join(fx, 'landschap-blauw.jpg')), Buffer.from([0])])); } // een ander bestand dan in de bibliotheek
     if (req.url === '/icoon.png') { res.writeHead(200, { 'Content-Type': 'image/png' }); return res.end(fs.readFileSync(path.join(fx, 'scherm-roze.png')).subarray(0, 0) /* leeg: geen icoon */); }
+    if (req.url === '/beweegt.gif') { res.writeHead(200, { 'Content-Type': 'image/gif' }); return res.end(fs.readFileSync(path.join(fx, 'beweegt.gif'))); }
     res.writeHead(404); res.end();
   });
   await new Promise(r => site.listen(0, '127.0.0.1', r));
@@ -84,6 +85,10 @@ let failed = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m);
   await p.fill('#q', '#fe6100'); await p.waitForTimeout(700);
   ok(await p.evaluate(() => [...document.querySelectorAll('.wtile:not(.dim) .colorcard, .card .colorcard')].length > 0), 'zoeken op een hexcode vindt de combinatie');
   await p.fill('#q', ''); await p.waitForTimeout(500);
+  // Een GIF speelt af op de wand en in het raster: de tegel toont het echte bestand, niet de stilstaande miniatuur.
+  await plak(S + '/beweegt.gif');
+  await p.waitForFunction(() => document.querySelector('img[data-gif]'), null, { timeout: 10000 }).catch(() => {});
+  ok(await p.evaluate(async () => { const i = document.querySelector('img[data-gif]'); if (!i) return false; return (await (await fetch(i.src)).blob()).type === 'image/gif'; }), 'een GIF speelt vanzelf af (de tegel toont het bewegende bestand)');
   if (shots) await p.screenshot({ path: path.join(shots, 'links-wand.png') });
   await p.keyboard.press('Meta+2').catch(() => {}); await p.keyboard.press('Control+2').catch(() => {}); await p.waitForTimeout(800);
   if (shots) await p.screenshot({ path: path.join(shots, 'links-raster.png') });
