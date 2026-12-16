@@ -2559,7 +2559,7 @@ function openLook(anchor) {
 // De beelden liggen vrij verspreid op een vlak dat zich in alle richtingen herhaalt. Elk beeld heeft een doelplek (x, y, het midden)
 // en een plek waar het nu getekend wordt (px, py); die schuift steeds een stukje naar het doel. Zo deinen de buren mee als er
 // een beeld bij komt of weggaat. `wallRelax` duwt beelden uit elkaar tot ze niet meer overlappen.
-const WALL_MIN = 6;
+const WALL_MIN = 1; // ook met een paar beelden gewoon het canvas (gebruiker, december 2026)
 const wall = { seq: 0, on: false, items: [], tiles: [], Wd: 0, Hd: 0, A: 0, gap: 0, base: 0, ox: 0, oy: 0, vx: 0, vy: 0, raf: 0, live: new Map(), drag: null, quiet: 0, over: false, speed: 0, settle: 0, pin: null, at: null };
 const mod = (a, n) => ((a % n) + n) % n;
 const wrapD = (d, n) => d - Math.round(d / n) * n;
@@ -3077,7 +3077,7 @@ function openSettings() {
         btn('Toon logboek', () => app.showLog()));
     };
     body.append(row('Versie',
-      h('div', { text: 'Collector ' + (info.version || '') + (info.build ? ' (build ' + info.build + ')' : '') }),
+      h('div', { text: (info.test === 'Nightly' ? 'Collector Nightly ' : 'Collector ') + (info.version || '') + (info.build ? ' (build ' + info.build + ')' : '') }),
       info.signed && h('p', { class: 'set-help', text: info.signed === 'notarized' ? 'Ondertekend en door Apple gecontroleerd.' : 'Niet door Apple gecontroleerd. Je hebt hem zelf goedgekeurd.' }),
       upd && status, upd && h('label', { class: 'set-check' }, auto, ' Updates automatisch downloaden en installeren'), upd ? acts : null));
     if (upd) { settingsDraw = draw; upd.get().then(draw); }
@@ -3145,7 +3145,7 @@ function initLibraryInfo() {
   where.replaceChildren(h('span', { class: 'libpath', title: DB.info.library, text: (parts.length > 2 ? '…/' : '') + parts.slice(-2).join('/') }));
   if (app && app.onOpenSettings) app.onOpenSettings(openSettings);
   initUpdates();
-  if (DB.info.version) $('#appver').textContent = 'Collector ' + DB.info.version + (DB.info.build ? ' (build ' + DB.info.build + ')' : '');
+  if (DB.info.version) $('#appver').textContent = (DB.info.test === 'Nightly' ? 'Collector Nightly ' : 'Collector ') + DB.info.version + (DB.info.build ? ' (build ' + DB.info.build + ')' : '');
   const checkOutside = async () => {
     try { const info = await (await DB.call('GET', 'info')).json(); if (info.rev !== DB.info.rev) return location.reload(); } catch (e) { /* motor even weg */ }
     adoptNew();
