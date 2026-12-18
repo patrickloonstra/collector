@@ -13,7 +13,8 @@ Stappen:
 1. **Links plakken als kaart** (gebouwd, nog niet uitgebracht): een link kopiëren en ⌘V in Collector geeft een kaart met voorbeeldbeeld, titel, site en beschrijving. Een link naar een beeld wordt een echt beeld. Test: `node test/links.js`.
 2. **Kleuren plakken** (gebouwd, nog niet uitgebracht): een hexcode plakken geeft een kleurkaart, meerdere codes samen een kleurcombinatie.
 3. **GIF's spelen af** (gebouwd, nog niet uitgebracht).
-4. Nog te kiezen.
+4. **Canvas zoomen, collectie als canvas, PDF** (gebouwd, nog niet uitgebracht): ver uitzoomen op Canvas (eiland in lege ruimte), een collectie opent als canvas waarop je beelden verplaatst en schaalt, en Exporteer als PDF geeft één A4 met de hele collectie.
+5. Nog te kiezen.
 
 ## Volgende sessie: Swift-app en certificeren (december 2026, zie ook OVERDRACHT.md)
 

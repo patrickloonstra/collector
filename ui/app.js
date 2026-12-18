@@ -927,7 +927,7 @@ function stackCard(name, sub, items, onclick) {
   return h('button', { type: 'button', class: 'ccard', onclick }, stack, h('span', { class: 'ccard-name', text: name }), h('span', { class: 'ccard-count', text: sub }));
 }
 const nItems = n => n + (n === 1 ? ' item' : ' items');
-const colView = c => ({ kind: c.view === 'canvas' ? 'space' : 'col', id: c.id });
+const colView = c => ({ kind: c.view === 'grid' ? 'col' : 'space', id: c.id }); // een collectie opent standaard als canvas
 const colCard = c => { const its = colItems(c.id); return stackCard(c.name, nItems(its.length), its, () => setView(colView(c))); };
 /** Schakelaar Raster | Canvas bovenin een collectie. */
 function viewToggle(c, cur) {
@@ -1010,6 +1010,7 @@ function renderGrid() {
   if (state.when && !overview && v.kind !== 'trash' && v.kind !== 'dups') f.append(h('span', { class: 'chip' }, WHEN[state.when][0], h('button', { type: 'button', 'aria-label': 'Tijdfilter wissen', onclick: () => { state.when = ''; renderAll(); } }, '×')));
   if (state.q && !overview) f.append(h('span', { class: 'chip' }, '"' + state.q + '"', h('button', { type: 'button', 'aria-label': 'Zoekterm wissen', onclick: () => { state.q = ''; $('#q').value = ''; renderGrid(); } }, '×')));
   const act = (label, run, cls) => f.append(h('button', { type: 'button', class: 'btn small ' + (cls || ''), onclick: run }, label));
+  if (col) act('Exporteer als PDF', () => exportColPdf(col));
   if (col) act('Delen', () => openShare(col));
   if (col) act('Meer', e => openMenu(e.currentTarget, [
     { label: 'Naam wijzigen', run: async () => { const name = await dialog({ title: 'Naam wijzigen', value: col.name }); if (name) { col.name = name; await DB.put('cols', col); renderAll(); } } },
@@ -1941,10 +1942,11 @@ function initSpaceEvents() {
   };
   $('#spTray').onclick = () => { const t = $('#tray'); t.hidden = !t.hidden; if (!t.hidden) renderTray(); };
   $('#trayClose').onclick = () => { $('#tray').hidden = true; };
-  $('#spPng').onclick = exportSpace;
+  $('#spPng').onclick = () => exportColPdf(sp.space);
   $('#spMore').onclick = e => openMenu(e.currentTarget, [
     { label: 'Naam wijzigen', run: async () => { const name = await dialog({ title: 'Naam wijzigen', value: sp.space.name }); if (name) { sp.space.name = name; await DB.put('cols', sp.space); renderAll(); } } },
-    { label: 'Delen als polaroid of PDF', run: () => openShare(sp.space) },
+    { label: 'Exporteer als PNG', run: exportSpace },
+    { label: 'Delen als polaroid of verhaal', run: () => openShare(sp.space) },
     { label: 'Selectie uit collectie halen', run: deleteSelectedNodes },
     { label: 'Collectie verwijderen', danger: true, run: () => deleteCol(sp.space) },
   ]);
@@ -1959,7 +1961,12 @@ async function exportSpace() {
   const css = getComputedStyle(document.documentElement);
   x.fillStyle = css.getPropertyValue('--canvas').trim() || '#eee'; x.fillRect(0, 0, c.width, c.height);
   x.scale(sc, sc); x.translate(pad - b.x, pad - b.y);
-  for (const n of shown()) {
+  await drawNodes(x, shown());
+  c.toBlob(blob => { download(blob, s.name.replace(/[^\w\- ]+/g, '').trim() + '.png'); toast('PNG gemaakt'); }, 'image/png');
+}
+/** Tekent de kaarten van een canvas (beelden, kleuren, notities, links) op een 2d-context, in canvascoördinaten. */
+async function drawNodes(x, nodes) {
+  for (const n of nodes) {
     if (n.kind === 'note') {
       const hh = nodeH(n);
       x.fillStyle = '#fff3b0'; x.fillRect(n.x, n.y, n.w, hh);
@@ -1992,7 +1999,36 @@ async function exportSpace() {
       x.fillText(it.type === 'note' ? (it.text || '').slice(0, 40) : domainOf(it.url || it.source || '') || 'Link', n.x + 14, n.y + 14, n.w - 28);
     }
   }
-  c.toBlob(blob => { download(blob, s.name.replace(/[^\w\- ]+/g, '').trim() + '.png'); toast('PNG gemaakt'); }, 'image/png');
+}
+/** Exporteert een collectie als PDF: één A4 met de hele collectie zoals hij op het canvas ligt, de naam bovenaan en onderaan waarmee hij gemaakt is. */
+async function exportColPdf(col) {
+  if (!colItems(col.id).length) return toast('In deze collectie staat nog niets');
+  if (syncCanvas(col)) await DB.put('cols', col);
+  const live = sp.space === col;
+  const nodes = col.nodes.filter(n => n.kind === 'note' ? (n.text || '').trim() : state.items.some(i => i.id === n.item && !i.trashed));
+  if (!nodes.length) return toast('In deze collectie staat nog niets');
+  const hOf = n => (live ? nodeH(n) : n.h) || 120;
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  for (const n of nodes) { x1 = Math.min(x1, n.x); y1 = Math.min(y1, n.y); x2 = Math.max(x2, n.x + n.w); y2 = Math.max(y2, n.y + hOf(n)); }
+  const bw = Math.max(1, x2 - x1), bh = Math.max(1, y2 - y1), wide = bw / bh > 1.15;
+  // A4 op 200 dpi; liggend als de collectie breder is dan hoog
+  const W = wide ? 2339 : 1654, H = wide ? 1654 : 2339, m = 130, top = m + 190, bottom = m + 70;
+  const c = h('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  x.fillStyle = SHARE_CARD; x.fillRect(0, 0, W, H);
+  x.fillStyle = SHARE_INK; x.textBaseline = 'alphabetic'; x.textAlign = 'left';
+  x.font = shareSerif(92); x.fillText(fitText(x, col.name, W - 2 * m), m, m + 80);
+  x.globalAlpha = 0.6; x.font = shareSans(32); x.fillText(nItems(colItems(col.id).length) + ' · ' + new Date().toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }), m, m + 140); x.globalAlpha = 1;
+  const aw = W - 2 * m, ah = H - top - bottom, sc = Math.min(aw / bw, ah / bh, 2);
+  x.save(); x.translate(m + (aw - bw * sc) / 2, top + (ah - bh * sc) / 2); x.scale(sc, sc); x.translate(-x1, -y1);
+  await drawNodes(x, nodes.map(n => ({ ...n, h: hOf(n) })));
+  x.restore();
+  x.fillStyle = SHARE_INK; drawMark(x, m + 16, H - m + 4, 34);
+  x.globalAlpha = 0.6; x.font = shareSans(28); x.fillText('Gemaakt met Collector', m + 44, H - m + 14); x.globalAlpha = 1;
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+  const name = col.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'collectie';
+  download(buildPdf([{ w: W, h: H, pw: wide ? 842 : 595, ph: wide ? 595 : 842, bytes: new Uint8Array(await blob.arrayBuffer()) }]), name + '.pdf');
+  toast('PDF bewaard in je map Downloads');
 }
 
 // ---------- Back-up ----------
@@ -2279,8 +2315,8 @@ function buildPdf(pages) {
   obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
   obj(2, '<< /Type /Pages /Count ' + pages.length + ' /Kids [' + pages.map((_, i) => (3 + i * 3) + ' 0 R').join(' ') + '] >>');
   pages.forEach((p, i) => {
-    const a = 3 + i * 3, draw = enc.encode('q 842 0 0 595 0 0 cm /Im0 Do Q');
-    obj(a, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im0 ' + (a + 2) + ' 0 R >> >> /Contents ' + (a + 1) + ' 0 R >>');
+    const pw = p.pw || 842, ph = p.ph || 595, a = 3 + i * 3, draw = enc.encode('q ' + pw + ' 0 0 ' + ph + ' 0 0 cm /Im0 Do Q');
+    obj(a, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources << /XObject << /Im0 ' + (a + 2) + ' 0 R >> >> /Contents ' + (a + 1) + ' 0 R >>');
     obj(a + 1, '<< /Length ' + draw.length + ' >>', draw);
     obj(a + 2, '<< /Type /XObject /Subtype /Image /Width ' + p.w + ' /Height ' + p.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + p.bytes.length + ' >>', p.bytes);
   });
@@ -2302,7 +2338,7 @@ async function sharePdf(col, say) {
 }
 function openShare(col) {
   if (!shareItems(col).length) return toast('In deze collectie staan nog geen beelden');
-  const kinds = [['polaroid', 'Polaroid', 'Staand, 1080 × 1350'], ['verhaal', 'Verhaal', 'Staand, 1080 × 1920'], ['pdf', 'PDF', 'A4 liggend, met bron per beeld']];
+  const kinds = [['polaroid', 'Polaroid', 'Staand, 1080 × 1350'], ['verhaal', 'Verhaal', 'Staand, 1080 × 1920']]; // PDF staat los: Exporteer als PDF
   let kind = 'polaroid', cv = null, busy = false;
   const prev = h('div', { class: 'share-prev' }), said = h('p', { class: 'set-help' }), tabs = h('div', { class: 'share-kinds', role: 'radiogroup', 'aria-label': 'Vorm' });
   const name = col.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'collectie';
@@ -2560,7 +2596,7 @@ function openLook(anchor) {
 // en een plek waar het nu getekend wordt (px, py); die schuift steeds een stukje naar het doel. Zo deinen de buren mee als er
 // een beeld bij komt of weggaat. `wallRelax` duwt beelden uit elkaar tot ze niet meer overlappen.
 const WALL_MIN = 1; // ook met een paar beelden gewoon het canvas (gebruiker, december 2026)
-const wall = { seq: 0, on: false, items: [], tiles: [], Wd: 0, Hd: 0, A: 0, gap: 0, base: 0, ox: 0, oy: 0, vx: 0, vy: 0, raf: 0, live: new Map(), drag: null, quiet: 0, over: false, speed: 0, settle: 0, pin: null, at: null };
+const wall = { seq: 0, on: false, items: [], tiles: [], Wd: 0, Hd: 0, A: 0, gap: 0, base: 0, ox: 0, oy: 0, vx: 0, vy: 0, raf: 0, live: new Map(), drag: null, quiet: 0, over: false, speed: 0, settle: 0, pin: null, at: null, k: 1, isle: null };
 const mod = (a, n) => ((a % n) + n) % n;
 const wrapD = (d, n) => d - Math.round(d / n) * n;
 // Instellingen van de wand. In de webversie met ?speeltuin kun je ze live aanpassen (zie `initSpeeltuin`).
@@ -2620,9 +2656,9 @@ function wallLayout(glide) {
 function wallScrollFx(world) {
   const vx = wall.ox - (wall.lox ?? wall.ox), vy = wall.oy - (wall.loy ?? wall.oy); wall.lox = wall.ox; wall.loy = wall.oy;
   wall.vel = (wall.vel || 0) * 0.85 + Math.min(80, Math.hypot(vx, vy)) * 0.15; wall.vely = (wall.vely || 0) * 0.85 + clamp(vy, -80, 80) * 0.15;
-  let tf = '';
-  if (tune.scroll === 'adem' && !calm.matches) tf = 'scale(' + (1 - Math.min(0.09, wall.vel * 0.004)).toFixed(4) + ')';
-  else if (tune.scroll === 'rek' && !calm.matches) tf = 'skewY(' + clamp(-wall.vely * 0.12, -5, 5).toFixed(2) + 'deg)';
+  let tf = wall.k && wall.k !== 1 ? 'scale(' + wall.k.toFixed(4) + ') ' : '';
+  if (tune.scroll === 'adem' && !calm.matches) tf += 'scale(' + (1 - Math.min(0.09, wall.vel * 0.004)).toFixed(4) + ')';
+  else if (tune.scroll === 'rek' && !calm.matches) tf += 'skewY(' + clamp(-wall.vely * 0.12, -5, 5).toFixed(2) + 'deg)';
   if (world._tf !== tf) { world.style.transform = tf; world._tf = tf; }
 }
 /** Duwt overlappende beelden uit elkaar, langs de korte kant van de overlap. Vastgezette beelden (`wall.pin`) blijven staan. */
@@ -2680,7 +2716,17 @@ function wallScale(p, s) {
 function wallPoint(at) {
   const el = $('#wall'), r = el.getBoundingClientRect();
   const x = at ? clamp(at.x - r.left, 40, r.width - 40) : r.width / 2, y = at ? clamp(at.y - r.top, 40, r.height - 40) : r.height / 2;
-  return { x: wall.ox + x, y: wall.oy + y };
+  const k = wall.k || 1, cx = r.width / 2, cy = r.height / 2;
+  return { x: wall.ox + cx + (x - cx) / k, y: wall.oy + cy + (y - cy) / k };
+}
+/** Zoomt de wand in of uit rond een punt op het scherm (Ctrl/⌘ + scrollen, knijpen, + en −). */
+function wallZoomAt(f, at) {
+  const el = $('#wall'), r = el.getBoundingClientRect(), vw = r.width, vh = r.height; if (!vw || !wall.Wd) return;
+  const k = wall.k || 1, min = clamp(0.4 * Math.min(vw / wall.Wd, vh / wall.Hd), 0.15, 1), k2 = clamp(k * f, min, 2);
+  if (k2 === k) return;
+  const cx = vw / 2, cy = vh / 2, sx = at ? at.x - r.left : cx, sy = at ? at.y - r.top : cy;
+  const wx = wall.ox + cx + (sx - cx) / k, wy = wall.oy + cy + (sy - cy) / k;
+  wall.k = k2; wall.ox = wx - cx - (sx - cx) / k2; wall.oy = wy - cy - (sy - cy) / k2;
 }
 /** Nieuwe beelden komen op de plek waar je ze loslaat; de beelden eromheen schuiven op om plaats te maken. */
 function wallInsert(items, at) {
@@ -2743,7 +2789,14 @@ function wallFrame(now) {
   const el = $('#wall'), vw = el.clientWidth, vh = el.clientHeight, Wd = wall.Wd, Hd = wall.Hd;
   // beweging: uitrollen na slepen, en zacht drijven als je niets doet
   if (!wall.drag) { wall.ox += wall.vx; wall.oy += wall.vy; wall.vx *= 0.93; wall.vy *= 0.93; }
-  const idle = performance.now() - wall.quiet > 900 && !wall.drag && !wall.over && !calm.matches && detailId == null && !ql.id && !km.open;
+  // Zoom (wall.k): het vlak schaalt rond het midden van het scherm. Past het hele vlak in beeld, dan ligt het als een eiland
+  // in de ruimte (elk beeld één keer) en veert het terug naar het midden.
+  const k = wall.k || 1, cx = vw / 2, cy = vh / 2, L = cx - cx / k, R = cx + cx / k, T = cy - cy / k, B = cy + cy / k;
+  const isle = Wd * k < vw * 1.05 || Hd * k < vh * 1.05;
+  if (isle && !wall.isle) wall.isle = { x: wall.ox + cx, y: wall.oy + cy };
+  if (!isle) wall.isle = null;
+  if (wall.isle && !wall.drag) { wall.ox += (wall.isle.x - cx - wall.ox) * 0.08; wall.oy += (wall.isle.y - cy - wall.oy) * 0.08; }
+  const idle = performance.now() - wall.quiet > 900 && !wall.drag && !wall.over && !calm.matches && detailId == null && !ql.id && !km.open && !wall.isle;
   wall.speed += ((idle ? tune.drift : 0) - wall.speed) * 0.04;
   wall.ox += wall.speed * 0.4; wall.oy += wall.speed;
   if (wall.settle > 0) { wallRelax(2); if (!--wall.settle) wall.pin = wall.near = null; }
@@ -2753,7 +2806,8 @@ function wallFrame(now) {
     const dx = wrapD(t.x - t.px, Wd), dy = wrapD(t.y - t.py, Hd);
     t.px += Math.abs(dx) < 0.3 ? dx : dx * ease; t.py += Math.abs(dy) < 0.3 ? dy : dy * ease;
     const bx = t.px - t.w / 2 - wall.ox + Math.sin(now * 0.00031 + t.ph) * bob, by = t.py - t.h / 2 - wall.oy + Math.cos(now * 0.00027 + t.ph * 1.3) * bob;
-    for (let i = Math.ceil((-t.w - 80 - bx) / Wd); bx + i * Wd < vw + 80; i++) for (let j = Math.ceil((-t.h - 120 - by) / Hd); by + j * Hd < vh + 120; j++) {
+    const i0 = wall.isle ? Math.round((wall.isle.x - t.px) / Wd) : Math.ceil((L - t.w - 80 - bx) / Wd), j0 = wall.isle ? Math.round((wall.isle.y - t.py) / Hd) : Math.ceil((T - t.h - 120 - by) / Hd);
+    for (let i = i0; wall.isle ? i === i0 : bx + i * Wd < R + 80; i++) for (let j = j0; wall.isle ? j === j0 : by + j * Hd < B + 120; j++) {
       const key = t.n + '|' + (i + t.kx) + '|' + (j + t.ky); used.add(key);
       let node = wall.live.get(key);
       if (!node) { node = wallTile(t); wall.live.set(key, node); world.append(node); }
@@ -2790,8 +2844,8 @@ function initWall() {
   const touch = () => { wall.quiet = performance.now(); };
   el.addEventListener('wheel', e => {
     e.preventDefault(); touch();
-    if (e.ctrlKey || e.metaKey) { setSize(state.size * Math.exp(-clamp(e.deltaY, -30, 30) * 0.012)); return; }
-    wall.ox += e.deltaX; wall.oy += e.deltaY;
+    if (e.ctrlKey || e.metaKey) { wallZoomAt(Math.exp(-clamp(e.deltaY, -30, 30) * 0.012), { x: e.clientX, y: e.clientY }); return; }
+    const k = wall.k || 1; wall.ox += e.deltaX / k; wall.oy += e.deltaY / k;
   }, { passive: false });
   el.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
@@ -2806,7 +2860,8 @@ function initWall() {
     if (!d) { const tile = e.target.closest && e.target.closest('.wtile'); ql.hover = tile ? tile.dataset.id : null; return; }
     const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY;
     if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 5) { d.moved = true; el.classList.add('panning'); }
-    if (d.moved) { wall.ox -= dx; wall.oy -= dy; d.lx = -dx; d.ly = -dy; }
+    const k = wall.k || 1;
+    if (d.moved) { wall.ox -= dx / k; wall.oy -= dy / k; d.lx = -dx / k; d.ly = -dy / k; }
   });
   const up = e => {
     const d = wall.drag; if (!d) return; wall.drag = null; el.classList.remove('panning'); touch();
@@ -3323,8 +3378,8 @@ function initEvents() {
     if (e.key === '/' && !sp.space) { e.preventDefault(); $('#q').focus(); }
     if (e.key.toLowerCase() === 'h' && !e.metaKey && !e.ctrlKey && !sp.space) rediscover();
     if (e.key.toLowerCase() === 'n' && !e.metaKey && !e.ctrlKey && !sp.space) { e.preventDefault(); newNote(); }
-    if (!sp.space && (e.key === '+' || e.key === '=')) { e.preventDefault(); setSize(state.size * 1.15); }
-    if (!sp.space && (e.key === '-' || e.key === '_')) { e.preventDefault(); setSize(state.size / 1.15); }
+    if (!sp.space && (e.key === '+' || e.key === '=')) { e.preventDefault(); if (wall.on) wallZoomAt(1.2); else setSize(state.size * 1.15); }
+    if (!sp.space && (e.key === '-' || e.key === '_')) { e.preventDefault(); if (wall.on) wallZoomAt(1 / 1.2); else setSize(state.size / 1.15); }
     if (sp.space) {
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelectedNodes(); }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); selectNodes(sp.space.nodes.map(n => n.id)); }
