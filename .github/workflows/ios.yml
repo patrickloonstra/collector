@@ -1,0 +1,27 @@
+name: iPhone-app bouwen
+
+# Bouwt de iPhone-app (ios/) voor de simulator, zonder ondertekening: zo weten we na elke wijziging dat hij compileert.
+# Naar TestFlight gaat later, zodra de App ID's en de app in App Store Connect bestaan (zie ios/LEESMIJ.md).
+on:
+  push:
+    branches: ['**']
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode-project maken
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen
+      - name: Bouwen voor de simulator
+        run: |
+          cd ios
+          xcodebuild -project Collector.xcodeproj -scheme Collector -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 60
+          test ${PIPESTATUS[0]} -eq 0

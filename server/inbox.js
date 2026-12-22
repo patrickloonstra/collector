@@ -84,7 +84,7 @@ async function collectInbox(dir, lib, log = () => {}) {
     if (now - st.mtimeMs < SETTLE) continue;
     const ext = path.extname(lower).slice(1);
     try {
-      if (lower.endsWith('.collector.json') && names.has(name.slice(0, -'.collector.json'.length))) continue; // hoort bij een beeld
+      if (lower.endsWith('.collector.json') && IMG.has(path.extname(lower.slice(0, -'.collector.json'.length)).slice(1))) continue; // hoort bij een beeld (dat er misschien nog aankomt)
       if (IMG.has(ext)) {
         let meta = {};
         const side = name + '.collector.json';

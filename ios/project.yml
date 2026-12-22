@@ -1,0 +1,77 @@
+# Collector voor iPhone en iPad. Maak het Xcode-project met: cd ios && xcodegen
+# Alleen verzamelen: deel een beeld of link naar Collector, het komt in een map die je zelf kiest.
+# Collector op de Mac haalt die map leeg (zie server/inbox.js).
+name: Collector
+options:
+  bundleIdPrefix: nl.patrickloonstra
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ${COLLECTOR_TEAM_ID}
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Collector:
+    type: application
+    platform: iOS
+    sources:
+      - path: Collector
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: nl.patrickloonstra.collector.ios
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Collector/Info.plist
+      properties:
+        CFBundleDisplayName: Collector
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIAppFonts: [FunnelDisplay.ttf]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+        LSSupportsOpeningDocumentsInPlace: false
+    entitlements:
+      path: Collector/Collector.entitlements
+      properties:
+        com.apple.security.application-groups: [group.nl.patrickloonstra.collector]
+    dependencies:
+      - target: CollectorShare
+  CollectorShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Share
+      - path: Shared
+      - path: Collector/Fonts
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: nl.patrickloonstra.collector.ios.share
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: Share/Info.plist
+      properties:
+        CFBundleDisplayName: Collector
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: [FunnelDisplay.ttf]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsImageWithMaxCount: 20
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsText: true
+    entitlements:
+      path: Share/Share.entitlements
+      properties:
+        com.apple.security.application-groups: [group.nl.patrickloonstra.collector]

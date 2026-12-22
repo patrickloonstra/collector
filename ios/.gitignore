@@ -1,0 +1,6 @@
+Collector.xcodeproj/
+build/
+Collector/Info.plist
+Share/Info.plist
+Collector/Collector.entitlements
+Share/Share.entitlements
