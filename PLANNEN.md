@@ -14,7 +14,8 @@ Stappen:
 2. **Kleuren plakken** (gebouwd, nog niet uitgebracht): een hexcode plakken geeft een kleurkaart, meerdere codes samen een kleurcombinatie.
 3. **GIF's spelen af** (gebouwd, nog niet uitgebracht).
 4. **Canvas zoomen, collectie als canvas, PDF** (gebouwd, nog niet uitgebracht): ver uitzoomen op Canvas (eiland in lege ruimte), een collectie opent als canvas waarop je beelden verplaatst en schaalt, en Exporteer als PDF geeft één A4 met de hele collectie.
-5. Nog te kiezen.
+5. **Verzamelen met je iPhone** (gebouwd, nog niet uitgebracht): Instellingen > Inbox van je iPhone op de Mac, en de iPhone-app (`ios/`, alleen delen naar Collector). Data staat in een map die de gebruiker zelf kiest (standaard iCloud Drive), nooit op onze server. Nog te doen: App ID's en App Group aanmaken, TestFlight. Later, als betaald extra: back-up op Cloudflare R2 (ongeveer 1,5 dollarcent per GB per maand, downloaden gratis).
+6. Nog te kiezen.
 
 ## Volgende sessie: Swift-app en certificeren (december 2026, zie ook OVERDRACHT.md)
 
