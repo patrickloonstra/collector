@@ -21,6 +21,7 @@ jobs:
       - name: Bouwen voor de simulator
         run: |
           cd ios
+          set -o pipefail
           xcodebuild -project Collector.xcodeproj -scheme Collector -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build | tail -n 60
@@ -63,6 +64,8 @@ jobs:
           KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
+          set -euo pipefail
+          APPLE_API_KEY_ID="$KEY_ID" APPLE_API_ISSUER="$ISSUER" APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey.p8" node ios/asc.js check
           brew install xcodegen
           cd ios && xcodegen
           AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
