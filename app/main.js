@@ -152,6 +152,7 @@ function buildMenu() {
     { role: 'help', submenu: [{ label: 'Toon bibliotheek in Finder', click: () => shell.openPath(server.state.library.dir) }, { label: 'Toon logboek', click: showLog }, { label: 'Downloads en versies', click: () => shell.openExternal(RELEASES) }] },
   ]));
 }
+ipcMain.handle('choose-folder', (e, title) => pickFolder(title || 'Kies een map'));
 ipcMain.handle('choose-library', async () => {
   const dir = await pickFolder('Kies een map voor je bibliotheek');
   if (!dir) return false;

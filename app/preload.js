@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('collectorApp', {
   platform: process.platform,
   showLibrary: () => ipcRenderer.invoke('show-library'),
   chooseLibrary: () => ipcRenderer.invoke('choose-library'),
+  chooseFolder: title => ipcRenderer.invoke('choose-folder', String(title || '')),
   resetLibrary: () => ipcRenderer.invoke('reset-library'),
   showLog: () => ipcRenderer.invoke('show-log'),
   setOnboarded: () => ipcRenderer.invoke('set-onboarded'),

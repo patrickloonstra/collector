@@ -6,6 +6,7 @@ const fsp = fs.promises;
 const path = require('path');
 const crypto = require('crypto');
 const { linkInfo, linkImage } = require('./linkinfo');
+const { collectInbox, icloudInbox } = require('./inbox');
 const { Library, STORES, BLOBS } = require('./library');
 
 const UI = path.join(__dirname, '..', 'ui');
@@ -168,6 +169,25 @@ async function start(opts) {
     if (what === 'log' && m === 'POST') { log((await readBody(req)).toString('utf8').slice(0, 4000)); return json(res, 200, { ok: true }); }
     if (what === 'embeddings' && m === 'GET') return json(res, 200, await lib.embeddings());
     if (what === 'unindexed' && m === 'GET') return json(res, 200, await lib.unindexed());
+    if (what === 'inbox') { // een map waar de iPhone (of jij) beelden en links in zet; Collector haalt ze eruit
+      const cur = (lib.getMeta('inbox') || {}).dir || null;
+      if (m === 'GET') return json(res, 200, { dir: cur, icloud: icloudInbox() });
+      if (m === 'PUT') {
+        const d = JSON.parse((await readBody(req)).toString('utf8') || '{}');
+        let dir = d.icloud ? icloudInbox() : d.dir ? String(d.dir) : null;
+        if (d.icloud && !dir) throw fail(400, 'iCloud Drive staat niet aan op deze Mac.');
+        if (dir) {
+          if (!path.isAbsolute(dir)) throw fail(400, 'Geef het volledige pad van de map.');
+          dir = path.resolve(dir);
+          if (dir === lib.dir || dir.startsWith(lib.dir + path.sep)) throw fail(400, 'Kies een map buiten je bibliotheek.');
+          if (d.icloud) await fsp.mkdir(dir, { recursive: true });
+          const st = await fsp.stat(dir).catch(() => null); if (!st || !st.isDirectory()) throw fail(400, 'Die map bestaat niet.');
+        }
+        lib.putMeta('inbox', dir ? { dir } : null);
+        return json(res, 200, { dir });
+      }
+      if (m === 'POST') return json(res, 200, cur ? await collectInbox(cur, lib, log) : { dir: null, ok: true, beelden: 0, links: [], overgeslagen: [] });
+    }
     if (what === 'raw' && a && m === 'GET') { const p = lib.rawPath(a); if (!p) throw fail(404, 'niet gevonden'); return sendFile(req, res, p, Library.mime(p)); }
     if (what === 'adopt' && m === 'POST') { const d = JSON.parse((await readBody(req)).toString('utf8')); await lib.adopt(d.id, d.name); return json(res, 200, { ok: true }); }
     throw fail(404, 'onbekend');

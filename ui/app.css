@@ -870,3 +870,4 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px va
 
 /* Testversie: een rood label, zodat je nooit twijfelt in welke bibliotheek je zit */
 .testlabel { position: fixed; top: 14px; left: 50%; translate: -50% 0; z-index: 60; background: #d93025; color: #fff; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; pointer-events: none; }
+.set-input { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 7px 10px; border: 1px solid var(--line, #ddd); border-radius: 8px; background: var(--bg); color: inherit; }

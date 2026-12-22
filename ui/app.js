@@ -3063,12 +3063,33 @@ async function adoptNew() {
     for (const f of list) {
       try {
         const blob = await (await fetch('api/raw/' + encodeURIComponent(f.name))).blob();
-        out.push(await addImage(blob, { adopt: f.name, name: f.name, source: f.source, title: f.title || f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ') }));
+        out.push(await addImage(blob, { adopt: f.name, name: f.name, source: f.source, note: f.note, title: f.title || f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ') }));
       } catch (e) { console.warn('Overslaan', f.name, e); }
     }
     if (out.length) { toast(out.length === 1 ? '1 nieuw beeld uit je map' : out.length + ' nieuwe beelden uit je map'); renderAll(); aiIndex(); }
   } catch (e) { console.warn(e); }
   finally { adopting = false; }
+}
+/** De inbox: een map waar de iPhone (of jij, via "Bewaar in Bestanden") beelden en links in zet. Collector haalt hem leeg. */
+let pulling = false, inboxSkipped = '';
+async function pullInbox() {
+  if (!DB.http || pulling) return;
+  pulling = true;
+  try {
+    const r = await (await DB.call('POST', 'inbox')).json();
+    if (!r.dir) return;
+    const added = [];
+    for (const l of r.links || []) {
+      try { const it = await addUrl(l.url, { title: l.title }); if (it && l.note && !it.note) { it.note = l.note; await DB.put('items', it); } if (it) added.push(it); }
+      catch (e) { logError('Link uit de inbox niet toegevoegd: ' + l.url + ' (' + e.message + ')'); }
+    }
+    if (r.beelden) await adoptNew();
+    if (added.length) { toast(added.length === 1 ? '1 link van je iPhone' : added.length + ' links van je iPhone'); renderAll(); }
+    const skip = (r.overgeslagen || []).join(', ');
+    if (skip && skip !== inboxSkipped) toast('In je inbox staat iets dat geen beeld of link is: ' + (r.overgeslagen.length > 2 ? r.overgeslagen.slice(0, 2).join(', ') + ' en nog ' + (r.overgeslagen.length - 2) : skip) + '. Dat blijft daar staan.');
+    inboxSkipped = skip;
+  } catch (e) { /* motor even weg */ }
+  finally { pulling = false; }
 }
 const DEMO = document.documentElement.dataset.demo !== undefined; // de demo op de website: voorbeeldbeelden, geen AI-model
 const SHOP = 'https://patrickloonstra.nl'; // 'Stuur een idee' in Instellingen. Geen prijs in de app: dit is eerst een gratis versie.
@@ -3114,6 +3135,24 @@ function openSettings() {
     app && h('div', { class: 'set-actions' },
       btn('Kies andere map…', async () => { if (await app.chooseLibrary()) location.reload(); }),
       info.defaultLibrary && info.library !== info.defaultLibrary && btn('Terug naar standaardmap', async () => { if (await app.resetLibrary()) location.reload(); }))));
+  if (DB.http) {
+    const box = h('div'), show = async () => {
+      const r = await (await DB.call('GET', 'inbox')).json();
+      const set = async body => { try { await DB.call('PUT', 'inbox', JSON.stringify(body), { 'Content-Type': 'application/json' }); show(); pullInbox(); } catch (e) { toast(e.message); } };
+      const typed = h('input', { type: 'text', placeholder: '/Users/jij/Map', class: 'set-input' });
+      box.replaceChildren(
+        r.dir ? h('div', { class: 'set-path', text: r.dir }) : null,
+        h('p', { class: 'set-help', text: r.dir
+          ? 'Beelden en links die in deze map komen, haalt Collector eruit en zet ze in je bibliotheek. De map blijft daarna leeg. Op je iPhone: deel een foto of link, kies Bewaar in Bestanden en kies deze map.'
+          : 'Kies een map waar je iPhone beelden en links in zet, bijvoorbeeld in iCloud Drive. Collector haalt ze eruit en zet ze in je bibliotheek. Je bepaalt zelf waar die map staat; er gaat niets via een server van ons.' }),
+        h('div', { class: 'set-actions' },
+          r.icloud && r.dir !== r.icloud ? btn('Gebruik iCloud Drive', () => set({ icloud: true })) : null,
+          app && app.chooseFolder ? btn(r.dir ? 'Andere map…' : 'Kies map…', async () => { const d = await app.chooseFolder('Kies de inbox-map'); if (d) set({ dir: d }); }) : null,
+          r.dir ? btn('Uitzetten', () => set({ dir: null })) : null),
+        app && app.chooseFolder ? null : h('div', { class: 'set-actions' }, typed, btn('Gebruik deze map', () => typed.value.trim() && set({ dir: typed.value.trim() }))));
+    };
+    body.append(row('Inbox van je iPhone', box)); show();
+  }
   const n = libItems().filter(i => AI.embs.has(i.id)).length;
   if (!DEMO) body.append(row('Zoeken op beeldinhoud',
     h('p', { class: 'set-help', text: AI.on ? 'Staat aan. ' + n + (n === 1 ? ' beeld' : ' beelden') + ' doorzoekbaar op wat erop te zien is.' : 'Staat uit. Zet je het aan, dan haalt Collector eenmalig een beeldmodel op (ongeveer 155 MB). Het draait op je eigen computer; je beelden worden nergens heen gestuurd.' }),
@@ -3203,12 +3242,14 @@ function initLibraryInfo() {
   if (DB.info.version) $('#appver').textContent = (DB.info.test === 'Nightly' ? 'Collector Nightly ' : 'Collector ') + DB.info.version + (DB.info.build ? ' (build ' + DB.info.build + ')' : '');
   const checkOutside = async () => {
     try { const info = await (await DB.call('GET', 'info')).json(); if (info.rev !== DB.info.rev) return location.reload(); } catch (e) { /* motor even weg */ }
-    adoptNew();
+    adoptNew(); pullInbox();
   };
+  setInterval(() => { if (!document.hidden) pullInbox(); }, 15000);
+  pullInbox();
   try { new EventSource('api/events').onmessage = () => checkOutside(); } catch (e) { /* zonder live meldingen */ }
   addEventListener('focus', debounce(async () => {
     try { const info = await (await DB.call('GET', 'info')).json(); if (info.rev !== DB.info.rev) return location.reload(); } catch (e) { /* motor even weg */ }
-    adoptNew();
+    adoptNew(); pullInbox();
   }, 400));
 }
 
