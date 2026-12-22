@@ -15,8 +15,14 @@ Alleen verzamelen. Deel een foto, beeld of link en kies Collector. Het komt in e
 - Op je eigen iPhone: in Xcode bij beide targets je team kiezen (Signing & Capabilities), iPhone aansluiten, Run.
 - De workflow `iPhone-app bouwen` controleert na elke wijziging dat hij compileert (simulator, zonder ondertekening).
 
-## Naar TestFlight (nog te doen, eenmalig)
+## Naar TestFlight
 
-1. developer.apple.com > Identifiers: App Group `group.nl.patrickloonstra.collector`, App ID's `nl.patrickloonstra.collector.ios` en `nl.patrickloonstra.collector.ios.share`, allebei met die App Group.
-2. App Store Connect: nieuwe app met bundel-id `nl.patrickloonstra.collector.ios`.
-3. Team-ID als GitHub-variabele `APPLE_TEAM_ID`. Daarna kan de workflow met de bestaande App Store Connect-sleutel bouwen en uploaden.
+De workflow `iPhone-app bouwen` doet dit zelf (job `testflight`), met de geheimen die de Mac-app al heeft: het Team-ID komt uit het Developer ID-certificaat, en met de App Store Connect-sleutel maakt Xcode de App ID's, de App Group, het certificaat en de profielen aan.
+
+Eenmalig met de hand, nadat de workflow één keer heeft gedraaid (dan bestaat de bundel-id):
+
+1. appstoreconnect.apple.com > Apps > plus > Nieuwe app. Platform iOS, bundel-id `nl.patrickloonstra.collector.ios`, SKU bijvoorbeeld `collector-ios`. De naam moet uniek zijn in de App Store; "Collector" is waarschijnlijk bezet, kies dan bijvoorbeeld "Collector, beeldreferenties".
+2. Draai de workflow opnieuw (Actions > iPhone-app bouwen > Re-run). De build verschijnt na een paar minuten in TestFlight.
+3. TestFlight > Interne testers: voeg jezelf toe. Op de iPhone: app TestFlight installeren en Collector installeren.
+
+Lukt het aanmaken van de profielen niet, dan heeft de App Store Connect-sleutel waarschijnlijk te weinig rechten (nodig: Admin of App Manager met toegang tot certificaten).
